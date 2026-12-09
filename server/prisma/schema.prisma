@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+}
+
+enum ConsultStatus {
+  NEW
+  CONTACTED
+  CONFIRMED
+  DONE
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderType {
+  BOOK
+  PRODUCT
+}
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(EDITOR)
+  createdAt    DateTime @default(now())
+}
+
+model Setting {
+  key     String  @id
+  valueEn String? @db.Text
+  valueHi String? @db.Text
+  value   String? @db.Text
+}
+
+model Expert {
+  id              Int            @id @default(autoincrement())
+  nameEn          String
+  nameHi          String?
+  specialityEn    String?
+  specialityHi    String?
+  bioEn           String?        @db.Text
+  bioHi           String?        @db.Text
+  photoUrl        String?
+  experienceYears Int            @default(0)
+  languages       String?
+  whatsapp        String?
+  rating          Decimal        @default(5.0) @db.Decimal(2, 1)
+  featured        Boolean        @default(false)
+  active          Boolean        @default(true)
+  sortOrder       Int            @default(0)
+  consultations   Consultation[]
+  createdAt       DateTime       @default(now())
+}
+
+model Consultation {
+  id        Int           @id @default(autoincrement())
+  name      String
+  place     String
+  mobile    String
+  birthDate DateTime
+  birthTime String?
+  question  String?       @db.Text
+  language  String        @default("hi")
+  expertId  Int?
+  expert    Expert?       @relation(fields: [expertId], references: [id])
+  status    ConsultStatus @default(NEW)
+  notes     String?       @db.Text
+  consent   Boolean       @default(true)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model Book {
+  id             Int      @id @default(autoincrement())
+  titleEn        String
+  titleHi        String?
+  authorEn       String?
+  authorHi       String?
+  descEn         String?  @db.Text
+  descHi         String?  @db.Text
+  tocEn          String?  @db.Text
+  tocHi          String?  @db.Text
+  coverUrl       String?
+  pdfPath        String?
+  previewPdfPath String?
+  previewPages   Int      @default(10)
+  pages          Int?
+  language       String   @default("hi")
+  price          Decimal  @default(0) @db.Decimal(10, 2)
+  isFree         Boolean  @default(false)
+  hasHardCopy    Boolean  @default(false)
+  stock          Int      @default(0)
+  featured       Boolean  @default(false)
+  active         Boolean  @default(true)
+  slug           String   @unique
+  orders         Order[]
+  createdAt      DateTime @default(now())
+}
+
+model Product {
+  id             Int      @id @default(autoincrement())
+  nameEn         String
+  nameHi         String?
+  descEn         String?  @db.Text
+  descHi         String?  @db.Text
+  category       String
+  planet         String?
+  rashi          String?
+  carat          Decimal? @db.Decimal(6, 2)
+  price          Decimal  @db.Decimal(10, 2)
+  stock          Int      @default(0)
+  certified      Boolean  @default(false)
+  certificateUrl String?
+  images         Json?
+  featured       Boolean  @default(false)
+  active         Boolean  @default(true)
+  slug           String   @unique
+  orders         Order[]
+  createdAt      DateTime @default(now())
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  type            OrderType
+  bookId          Int?
+  book            Book?       @relation(fields: [bookId], references: [id])
+  productId       Int?
+  product         Product?    @relation(fields: [productId], references: [id])
+  name            String
+  mobile          String
+  address         String?     @db.Text
+  quantity        Int         @default(1)
+  amount          Decimal     @db.Decimal(10, 2)
+  status          OrderStatus @default(PENDING)
+  paymentProofUrl String?
+  trackingNo      String?
+  downloadToken   String?
+  tokenExpires    DateTime?
+  language        String      @default("hi")
+  createdAt       DateTime    @default(now())
+
+  @@index([status])
+}
+
+model BlogPost {
+  id         Int       @id @default(autoincrement())
+  slug       String    @unique
+  titleEn    String
+  titleHi    String?
+  bodyEn     String?   @db.LongText
+  bodyHi     String?   @db.LongText
+  excerptEn  String?
+  excerptHi  String?
+  coverUrl   String?
+  tags       String?
+  seoTitleEn String?
+  seoTitleHi String?
+  seoDescEn  String?
+  seoDescHi  String?
+  published  Boolean   @default(false)
+  publishAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Testimonial {
+  id       Int     @id @default(autoincrement())
+  name     String
+  city     String?
+  textEn   String  @db.Text
+  textHi   String? @db.Text
+  rating   Int     @default(5)
+  photoUrl String?
+  featured Boolean @default(false)
+  active   Boolean @default(true)
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  mobile    String
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+model MessageLog {
+  id        Int      @id @default(autoincrement())
+  toNumber  String
+  template  String
+  payload   Json?
+  status    String
+  error     String?  @db.Text
+  createdAt DateTime @default(now())
+}

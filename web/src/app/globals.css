@@ -1,0 +1,107 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-ivory: #FAFCFF;
+  --bg-pearl: #FFFFFF;
+  --bg-sky: #EAF4FD;
+  --bg-pista: #EBF6ED;
+  --text-navy: #1E1A5A;
+  --accent-royal: #1D5FA6;
+  --accent-yellow: #F6C945;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #FAFCFF;
+  color: #1E1A5A;
+  overflow-x: hidden;
+}
+
+*:focus-visible {
+  outline: 2px solid #1D5FA6;
+  outline-offset: 2px;
+}
+
+.zodiac-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%231D5FA6' stroke-opacity='0.06' stroke-width='1'%3E%3Ccircle cx='120' cy='120' r='96'/%3E%3Ccircle cx='120' cy='120' r='72'/%3E%3Ccircle cx='120' cy='120' r='36'/%3E%3Cline x1='120' y1='16' x2='120' y2='224'/%3E%3Cline x1='16' y1='120' x2='224' y2='120'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* 60-30-10 Card Styling with gentle spring bounce & smooth shadow */
+.gold-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(29, 95, 166, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px -10px rgba(29, 95, 166, 0.10), 0 4px 12px -4px rgba(42, 123, 76, 0.08);
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease, border-color 0.25s ease;
+}
+
+.gold-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(229, 184, 59, 0.78);
+  box-shadow: 0 22px 46px -12px rgba(30, 26, 90, 0.14), 0 8px 20px -6px rgba(229, 184, 59, 0.24);
+}
+
+.gold-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.pista-card {
+  background: linear-gradient(180deg, #FFFFFF 0%, #EBF6ED 100%);
+  border: 1px solid rgba(42, 123, 76, 0.20);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px -10px rgba(42, 123, 76, 0.14);
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+}
+
+.pista-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 38px -12px rgba(42, 123, 76, 0.24);
+}
+
+/* 10% Accent: Warm Yellow-Gold CTA with subtle tactile spring */
+.gold-btn {
+  background: linear-gradient(135deg, #FAE38C 0%, #F6C945 55%, #E5B83B 100%);
+  color: #1E1A5A;
+  font-weight: 700;
+  border: 1px solid rgba(201, 162, 74, 0.7);
+  box-shadow: 0 6px 18px -4px rgba(229, 184, 59, 0.42);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, filter 0.2s ease;
+}
+
+.gold-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow: 0 10px 24px -4px rgba(229, 184, 59, 0.55);
+}
+
+.gold-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+@keyframes celestial-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-celestial-spin {
+  animation: celestial-spin 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

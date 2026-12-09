@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+.next/
+**/.next/
+dist/
+**/dist/
+out/
+
+# Environment secrets
+.env
+server/.env
+web/.env.local
+.env*.local
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Uploaded runtime files
+server/uploads/public/*
+server/uploads/private/*
+!server/uploads/public/.gitkeep
+!server/uploads/private/.gitkeep

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E4D3B"/>
+      <stop offset="100%" stop-color="#2E8B3E"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="480" rx="18" fill="url(#g)"/>
+  <rect x="16" y="16" width="328" height="448" rx="12" fill="none" stroke="#C9A24A" stroke-width="2.5"/>
+  <rect x="24" y="24" width="312" height="432" rx="8" fill="none" stroke="#E9CF8A" stroke-width="1" stroke-dasharray="4 4"/>
+  <circle cx="180" cy="175" r="78" fill="none" stroke="#C9A24A" stroke-width="2"/>
+  <circle cx="180" cy="175" r="54" fill="none" stroke="#E9CF8A" stroke-width="1.5"/>
+  <polygon points="180,108 196,158 247,175 196,192 180,242 164,192 113,175 164,158" fill="#C9A24A" opacity="0.9"/>
+  <circle cx="180" cy="175" r="10" fill="#FFFCF5"/>
+  <text x="180" y="310" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="bold" fill="#FFFCF5">Modern Vastu</text>
+  <text x="180" y="345" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#E9CF8A">Sacred Directions</text>
+  <text x="180" y="425" text-anchor="middle" font-family="sans-serif" font-size="11" letter-spacing="2" fill="#C9A24A">SHIVASTRO PRAKASHAN</text>
+</svg>

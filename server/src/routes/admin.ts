@@ -1,0 +1,918 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { env } from '../lib/env.js';
+import {
+  AUTH_COOKIE_NAME,
+  CSRF_COOKIE_NAME,
+  requireAdmin,
+  requireAuth,
+  signAuthToken,
+  verifyCsrf
+} from '../middleware/auth.js';
+import {
+  uploadPrivatePdf,
+  uploadPublicImage,
+  uploadPublicPdf,
+  uploadPublicVideo
+} from '../middleware/upload.js';
+import { translateText } from '../services/translate.js';
+import { generateDownloadToken } from '../services/signedUrl.js';
+import { sendWhatsAppMessage } from '../services/whatsapp.js';
+
+export const adminRouter = Router();
+
+adminRouter.post('/login', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      email: z.string().email(),
+      password: z.string().min(1)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Valid email and password are required' });
+      return;
+    }
+
+    const user = await prisma.adminUser.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+    if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+      res.status(401).json({ error: 'Invalid email or password' });
+      return;
+    }
+
+    const token = signAuthToken({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role
+    });
+    const csrfToken = crypto.randomBytes(24).toString('hex');
+
+    res.cookie(AUTH_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+    res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+      httpOnly: false,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    res.json({
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      csrfToken
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/logout', (_req, res) => {
+  res.clearCookie(AUTH_COOKIE_NAME);
+  res.clearCookie(CSRF_COOKIE_NAME);
+  res.json({ ok: true });
+});
+
+// Protected routes below
+adminRouter.use(requireAuth);
+adminRouter.use(verifyCsrf);
+
+adminRouter.get('/me', (req, res) => {
+  res.json({ user: req.user, csrfToken: req.cookies?.[CSRF_COOKIE_NAME] || '' });
+});
+
+adminRouter.get('/dashboard', async (_req, res, next) => {
+  try {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [todayBookings, newBookingsCount, pendingOrders, paidOrdersMonth, recentMessages, failedWhatsApp] =
+      await Promise.all([
+        prisma.consultation.count({ where: { createdAt: { gte: startOfToday } } }),
+        prisma.consultation.count({ where: { status: 'NEW' } }),
+        prisma.order.count({ where: { status: 'PENDING' } }),
+        prisma.order.aggregate({
+          _sum: { amount: true },
+          where: { status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] }, createdAt: { gte: startOfMonth } }
+        }),
+        prisma.contactMessage.findMany({ orderBy: { createdAt: 'desc' }, take: 5 }),
+        prisma.messageLog.count({ where: { status: 'FAILED' } })
+      ]);
+
+    res.json({
+      todayBookings,
+      newBookingsCount,
+      pendingOrders,
+      monthlyRevenue: Number(paidOrdersMonth._sum.amount || 0),
+      recentMessages,
+      failedWhatsApp
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Consultations (Bookings)
+adminRouter.get('/consultations', async (req, res, next) => {
+  try {
+    const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const consultations = await prisma.consultation.findMany({
+      where: {
+        ...(status ? { status: status as never } : {}),
+        ...(q
+          ? {
+              OR: [{ name: { contains: q } }, { place: { contains: q } }, { mobile: { contains: q } }]
+            }
+          : {})
+      },
+      include: { expert: { select: { id: true, nameEn: true, nameHi: true } } },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json({ consultations });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/consultations/export', async (_req, res, next) => {
+  try {
+    const rows = await prisma.consultation.findMany({
+      include: { expert: { select: { nameEn: true } } },
+      orderBy: { createdAt: 'desc' }
+    });
+    const header = 'ID,Name,Place,Mobile,BirthDate,BirthTime,Expert,Language,Status,CreatedAt\n';
+    const csvRows = rows.map((r) =>
+      [
+        r.id,
+        `"${r.name.replace(/"/g, '""')}"`,
+        `"${r.place.replace(/"/g, '""')}"`,
+        r.mobile,
+        r.birthDate.toISOString().slice(0, 10),
+        `"${r.birthTime || ''}"`,
+        `"${r.expert?.nameEn || ''}"`,
+        r.language,
+        r.status,
+        r.createdAt.toISOString()
+      ].join(',')
+    );
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="shivastro-consultations.csv"');
+    res.send(header + csvRows.join('\n'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/consultations/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const schema = z.object({
+      status: z.enum(['NEW', 'CONTACTED', 'CONFIRMED', 'DONE', 'CANCELLED']).optional(),
+      expertId: z.number().int().positive().nullable().optional(),
+      notes: z.string().max(2000).nullable().optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid update payload' });
+      return;
+    }
+    const updated = await prisma.consultation.update({
+      where: { id },
+      data: parsed.data,
+      include: { expert: { select: { id: true, nameEn: true, nameHi: true } } }
+    });
+    res.json({ consultation: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Experts CRUD
+const expertSchema = z.object({
+  nameEn: z.string().min(1),
+  nameHi: z.string().optional().nullable(),
+  specialityEn: z.string().optional().nullable(),
+  specialityHi: z.string().optional().nullable(),
+  bioEn: z.string().optional().nullable(),
+  bioHi: z.string().optional().nullable(),
+  photoUrl: z.string().optional().nullable(),
+  experienceYears: z.coerce.number().int().min(0).default(0),
+  languages: z.string().optional().nullable(),
+  whatsapp: z.string().optional().nullable(),
+  rating: z.coerce.number().min(1).max(5).default(5),
+  featured: z.boolean().default(false),
+  active: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().default(0)
+});
+
+adminRouter.get('/experts', async (_req, res, next) => {
+  try {
+    const experts = await prisma.expert.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+    res.json({ experts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/experts', async (req, res, next) => {
+  try {
+    const parsed = expertSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid expert data' });
+      return;
+    }
+    const expert = await prisma.expert.create({ data: parsed.data });
+    res.status(201).json({ expert });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/experts/:id', async (req, res, next) => {
+  try {
+    const parsed = expertSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid expert data' });
+      return;
+    }
+    const expert = await prisma.expert.update({ where: { id: Number(req.params.id) }, data: parsed.data });
+    res.json({ expert });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/experts/:id', async (req, res, next) => {
+  try {
+    await prisma.expert.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Books CRUD
+const bookSchema = z.object({
+  titleEn: z.string().min(1),
+  titleHi: z.string().optional().nullable(),
+  authorEn: z.string().optional().nullable(),
+  authorHi: z.string().optional().nullable(),
+  descEn: z.string().optional().nullable(),
+  descHi: z.string().optional().nullable(),
+  tocEn: z.string().optional().nullable(),
+  tocHi: z.string().optional().nullable(),
+  coverUrl: z.string().optional().nullable(),
+  pdfPath: z.string().optional().nullable(),
+  previewPdfPath: z.string().optional().nullable(),
+  previewPages: z.coerce.number().int().min(1).default(10),
+  pages: z.coerce.number().int().optional().nullable(),
+  language: z.string().default('hi'),
+  price: z.coerce.number().min(0).default(0),
+  isFree: z.boolean().default(false),
+  hasHardCopy: z.boolean().default(false),
+  stock: z.coerce.number().int().min(0).default(0),
+  featured: z.boolean().default(false),
+  active: z.boolean().default(true),
+  slug: z.string().min(1)
+});
+
+adminRouter.get('/books', async (_req, res, next) => {
+  try {
+    const books = await prisma.book.findMany({ orderBy: { id: 'desc' } });
+    res.json({ books });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/books', async (req, res, next) => {
+  try {
+    const parsed = bookSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid book data' });
+      return;
+    }
+    const book = await prisma.book.create({ data: parsed.data });
+    res.status(201).json({ book });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/books/:id', async (req, res, next) => {
+  try {
+    const parsed = bookSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid book data' });
+      return;
+    }
+    const book = await prisma.book.update({ where: { id: Number(req.params.id) }, data: parsed.data });
+    res.json({ book });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/books/:id', async (req, res, next) => {
+  try {
+    await prisma.book.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Products CRUD
+const productSchema = z.object({
+  nameEn: z.string().min(1),
+  nameHi: z.string().optional().nullable(),
+  descEn: z.string().optional().nullable(),
+  descHi: z.string().optional().nullable(),
+  category: z.string().min(1),
+  planet: z.string().optional().nullable(),
+  rashi: z.string().optional().nullable(),
+  carat: z.coerce.number().optional().nullable(),
+  price: z.coerce.number().min(0),
+  stock: z.coerce.number().int().min(0).default(0),
+  certified: z.boolean().default(false),
+  certificateUrl: z.string().optional().nullable(),
+  images: z.array(z.string()).optional().nullable(),
+  featured: z.boolean().default(false),
+  active: z.boolean().default(true),
+  slug: z.string().min(1)
+});
+
+adminRouter.get('/products', async (_req, res, next) => {
+  try {
+    const products = await prisma.product.findMany({ orderBy: { id: 'desc' } });
+    res.json({ products });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/products', async (req, res, next) => {
+  try {
+    const parsed = productSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid product data' });
+      return;
+    }
+    const product = await prisma.product.create({
+      data: {
+        ...parsed.data,
+        images: parsed.data.images ?? []
+      }
+    });
+    res.status(201).json({ product });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/products/:id', async (req, res, next) => {
+  try {
+    const parsed = productSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid product data' });
+      return;
+    }
+    const product = await prisma.product.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        ...parsed.data,
+        images: parsed.data.images ?? []
+      }
+    });
+    res.json({ product });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/products/:id', async (req, res, next) => {
+  try {
+    await prisma.product.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Orders (ADMIN only)
+adminRouter.get('/orders', requireAdmin, async (req, res, next) => {
+  try {
+    const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : undefined;
+    const orders = await prisma.order.findMany({
+      where: status ? { status: status as never } : undefined,
+      include: {
+        book: { select: { id: true, titleEn: true, titleHi: true, slug: true } },
+        product: { select: { id: true, nameEn: true, nameHi: true, slug: true } }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json({ orders });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/orders/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const schema = z.object({
+      status: z.enum(['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED']),
+      trackingNo: z.string().max(120).optional().nullable()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid order update' });
+      return;
+    }
+
+    const existing = await prisma.order.findUnique({ where: { id }, include: { book: true, product: true } });
+    if (!existing) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+
+    let downloadToken = existing.downloadToken;
+    let tokenExpires = existing.tokenExpires;
+    if (parsed.data.status === 'PAID' && existing.type === 'BOOK' && existing.bookId) {
+      const generated = generateDownloadToken(existing.id, existing.bookId);
+      downloadToken = generated.token;
+      tokenExpires = generated.expiresAt;
+    }
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        trackingNo: parsed.data.trackingNo ?? existing.trackingNo,
+        downloadToken,
+        tokenExpires
+      },
+      include: {
+        book: { select: { id: true, titleEn: true, titleHi: true, slug: true } },
+        product: { select: { id: true, nameEn: true, nameHi: true, slug: true } }
+      }
+    });
+
+    const apiBase = env.API_URL;
+    const downloadUrl = downloadToken ? `${apiBase}/api/download/${downloadToken}` : '';
+
+    if (parsed.data.status === 'PAID') {
+      const msg =
+        existing.language === 'hi'
+          ? `नमस्ते ${existing.name}, आपका शिव एस्ट्रो ऑर्डर #${existing.id} भुगतान सत्यापित हो गया है।${downloadUrl ? ` पुस्तक डाउनलोड लिंक (7 दिन वैध): ${downloadUrl}` : ''}`
+          : `Namaste ${existing.name}, your ShivAstro Order #${existing.id} payment is confirmed.${downloadUrl ? ` Download your book (valid 7 days): ${downloadUrl}` : ''}`;
+      await sendWhatsAppMessage({
+        toNumber: existing.mobile,
+        template: 'payment_confirmed',
+        text: msg,
+        payload: { orderId: existing.id, downloadUrl }
+      });
+    } else if (parsed.data.status === 'SHIPPED') {
+      const msg =
+        existing.language === 'hi'
+          ? `नमस्ते ${existing.name}, आपका ऑर्डर #${existing.id} भेज दिया गया है।${updated.trackingNo ? ` ट्रैकिंग नंबर: ${updated.trackingNo}` : ''}`
+          : `Namaste ${existing.name}, your ShivAstro Order #${existing.id} has been shipped.${updated.trackingNo ? ` Tracking: ${updated.trackingNo}` : ''}`;
+      await sendWhatsAppMessage({
+        toNumber: existing.mobile,
+        template: 'order_shipped',
+        text: msg,
+        payload: { orderId: existing.id, trackingNo: updated.trackingNo }
+      });
+    }
+
+    res.json({ order: updated, downloadUrl });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Blog CRUD
+const blogSchema = z.object({
+  slug: z.string().min(1),
+  titleEn: z.string().min(1),
+  titleHi: z.string().optional().nullable(),
+  bodyEn: z.string().optional().nullable(),
+  bodyHi: z.string().optional().nullable(),
+  excerptEn: z.string().optional().nullable(),
+  excerptHi: z.string().optional().nullable(),
+  coverUrl: z.string().optional().nullable(),
+  tags: z.string().optional().nullable(),
+  seoTitleEn: z.string().optional().nullable(),
+  seoTitleHi: z.string().optional().nullable(),
+  seoDescEn: z.string().optional().nullable(),
+  seoDescHi: z.string().optional().nullable(),
+  published: z.boolean().default(false),
+  publishAt: z.string().optional().nullable()
+});
+
+adminRouter.get('/blog', async (_req, res, next) => {
+  try {
+    const posts = await prisma.blogPost.findMany({ orderBy: { createdAt: 'desc' } });
+    res.json({ posts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/blog', async (req, res, next) => {
+  try {
+    const parsed = blogSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid blog data' });
+      return;
+    }
+    const post = await prisma.blogPost.create({
+      data: {
+        ...parsed.data,
+        publishAt: parsed.data.publishAt ? new Date(parsed.data.publishAt) : null
+      }
+    });
+    res.status(201).json({ post });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/blog/:id', async (req, res, next) => {
+  try {
+    const parsed = blogSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid blog data' });
+      return;
+    }
+    const post = await prisma.blogPost.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        ...parsed.data,
+        publishAt: parsed.data.publishAt ? new Date(parsed.data.publishAt) : null
+      }
+    });
+    res.json({ post });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/blog/:id', async (req, res, next) => {
+  try {
+    await prisma.blogPost.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Testimonials CRUD
+const testimonialSchema = z.object({
+  name: z.string().min(1),
+  city: z.string().optional().nullable(),
+  textEn: z.string().min(1),
+  textHi: z.string().optional().nullable(),
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  photoUrl: z.string().optional().nullable(),
+  featured: z.boolean().default(false),
+  active: z.boolean().default(true)
+});
+
+adminRouter.get('/testimonials', async (_req, res, next) => {
+  try {
+    const testimonials = await prisma.testimonial.findMany({ orderBy: { id: 'desc' } });
+    res.json({ testimonials });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/testimonials', async (req, res, next) => {
+  try {
+    const parsed = testimonialSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid testimonial data' });
+      return;
+    }
+    const testimonial = await prisma.testimonial.create({ data: parsed.data });
+    res.status(201).json({ testimonial });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/testimonials/:id', async (req, res, next) => {
+  try {
+    const parsed = testimonialSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid testimonial data' });
+      return;
+    }
+    const testimonial = await prisma.testimonial.update({
+      where: { id: Number(req.params.id) },
+      data: parsed.data
+    });
+    res.json({ testimonial });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/testimonials/:id', async (req, res, next) => {
+  try {
+    await prisma.testimonial.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Pages & Content
+const PAGE_KEYS = [
+  'hero_headline',
+  'hero_subline',
+  'trust_years',
+  'trust_consultations',
+  'trust_languages',
+  'trust_gems',
+  'about_story',
+  'about_mission',
+  'about_lineage',
+  'faqs_json',
+  'policy_privacy',
+  'policy_terms',
+  'policy_refund',
+  'policy_disclaimer'
+];
+
+adminRouter.get('/pages', async (_req, res, next) => {
+  try {
+    const rows = await prisma.setting.findMany({ where: { key: { in: PAGE_KEYS } } });
+    res.json({ pages: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/pages', async (req, res, next) => {
+  try {
+    const items = z
+      .array(
+        z.object({
+          key: z.string(),
+          value: z.string().nullable().optional(),
+          valueEn: z.string().nullable().optional(),
+          valueHi: z.string().nullable().optional()
+        })
+      )
+      .parse(req.body.items);
+
+    for (const item of items) {
+      if (!PAGE_KEYS.includes(item.key)) continue;
+      await prisma.setting.upsert({
+        where: { key: item.key },
+        update: { value: item.value ?? null, valueEn: item.valueEn ?? null, valueHi: item.valueHi ?? null },
+        create: { key: item.key, value: item.value ?? null, valueEn: item.valueEn ?? null, valueHi: item.valueHi ?? null }
+      });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Settings (ADMIN only)
+adminRouter.get('/settings', requireAdmin, async (_req, res, next) => {
+  try {
+    const settings = await prisma.setting.findMany({ orderBy: { key: 'asc' } });
+    res.json({ settings });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/settings', requireAdmin, async (req, res, next) => {
+  try {
+    const items = z
+      .array(
+        z.object({
+          key: z.string().min(1),
+          value: z.string().nullable().optional(),
+          valueEn: z.string().nullable().optional(),
+          valueHi: z.string().nullable().optional()
+        })
+      )
+      .parse(req.body.items);
+
+    for (const item of items) {
+      await prisma.setting.upsert({
+        where: { key: item.key },
+        update: { value: item.value ?? null, valueEn: item.valueEn ?? null, valueHi: item.valueHi ?? null },
+        create: { key: item.key, value: item.value ?? null, valueEn: item.valueEn ?? null, valueHi: item.valueHi ?? null }
+      });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/change-password', requireAdmin, async (req, res, next) => {
+  try {
+    const schema = z.object({
+      currentPassword: z.string().min(1),
+      newPassword: z.string().min(8)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success || !req.user) {
+      res.status(400).json({ error: 'Valid current and new password (min 8 chars) required' });
+      return;
+    }
+    const user = await prisma.adminUser.findUnique({ where: { id: req.user.userId } });
+    if (!user || !(await bcrypt.compare(parsed.data.currentPassword, user.passwordHash))) {
+      res.status(400).json({ error: 'Current password is incorrect' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+    await prisma.adminUser.update({ where: { id: user.id }, data: { passwordHash } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// MessageLog
+adminRouter.get('/messages', async (_req, res, next) => {
+  try {
+    const messages = await prisma.messageLog.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+    res.json({ messages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/messages/:id/retry', async (req, res, next) => {
+  try {
+    const log = await prisma.messageLog.findUnique({ where: { id: Number(req.params.id) } });
+    if (!log) {
+      res.status(404).json({ error: 'Message log not found' });
+      return;
+    }
+    const payload = (log.payload as Record<string, unknown> | null) || {};
+    const text = typeof payload.text === 'string' ? payload.text : 'ShivAstro Notification';
+    const result = await sendWhatsAppMessage({
+      toNumber: log.toNumber,
+      template: log.template,
+      text,
+      payload
+    });
+    res.json({ result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Users (ADMIN only)
+adminRouter.get('/users', requireAdmin, async (_req, res, next) => {
+  try {
+    const users = await prisma.adminUser.findMany({
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      orderBy: { id: 'asc' }
+    });
+    res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/users', requireAdmin, async (req, res, next) => {
+  try {
+    const schema = z.object({
+      name: z.string().min(2),
+      email: z.string().email(),
+      password: z.string().min(8),
+      role: z.enum(['ADMIN', 'EDITOR']).default('EDITOR')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid user data' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    const user = await prisma.adminUser.create({
+      data: {
+        name: parsed.data.name,
+        email: parsed.data.email.toLowerCase(),
+        passwordHash,
+        role: parsed.data.role
+      },
+      select: { id: true, name: true, email: true, role: true, createdAt: true }
+    });
+    res.status(201).json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/users/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (req.user?.userId === id) {
+      res.status(400).json({ error: 'Cannot delete your own account' });
+      return;
+    }
+    await prisma.adminUser.delete({ where: { id } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Auto-translation endpoint
+adminRouter.post('/translate', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      text: z.string().min(1),
+      from: z.enum(['en', 'hi', 'hinglish']),
+      to: z.array(z.enum(['en', 'hi'])).min(1)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid translation request' });
+      return;
+    }
+    const result = await translateText(parsed.data);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Translation failed. Please check GEMINI_API_KEY.'
+    });
+  }
+});
+
+// Upload endpoint
+adminRouter.post('/upload', (req, res, next) => {
+  const kind = typeof req.query.kind === 'string' ? req.query.kind : 'image';
+  if (kind === 'pdf-private') {
+    uploadPrivatePdf.single('file')(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (!req.file) {
+        res.status(400).json({ error: 'No file uploaded' });
+        return;
+      }
+      res.json({ path: `/private/${req.file.filename}` });
+    });
+    return;
+  }
+  if (kind === 'pdf-preview') {
+    uploadPublicPdf.single('file')(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (!req.file) {
+        res.status(400).json({ error: 'No file uploaded' });
+        return;
+      }
+      res.json({ path: `/uploads/public/${req.file.filename}` });
+    });
+    return;
+  }
+  if (kind === 'video') {
+    uploadPublicVideo.single('file')(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (!req.file) {
+        res.status(400).json({ error: 'No file uploaded' });
+        return;
+      }
+      res.json({ path: `/uploads/public/${req.file.filename}` });
+    });
+    return;
+  }
+
+  uploadPublicImage.single('file')(req, res, (err) => {
+    if (err) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    if (!req.file) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    res.json({ path: `/uploads/public/${req.file.filename}` });
+  });
+});

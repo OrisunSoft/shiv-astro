@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFCF5"/>
+    </radialGradient>
+    <linearGradient id="facet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="60%" stop-color="#D4A017"/>
+      <stop offset="100%" stop-color="#1E1A5A"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="200" cy="180" r="125" fill="none" stroke="#C9A24A" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <polygon points="200,82 285,142 252,258 148,258 115,142" fill="url(#facet)" stroke="#C9A24A" stroke-width="2.5"/>
+  <polygon points="200,112 248,150 230,224 170,224 152,150" fill="#FFE066" opacity="0.45"/>
+  <line x1="200" y1="82" x2="200" y2="112" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.5"/>
+  <line x1="285" y1="142" x2="248" y2="150" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>
+  <line x1="115" y1="142" x2="152" y2="150" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="200" y="322" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="bold" fill="#1E1A5A">Pukhraj (Sapphire)</text>
+  <text x="200" y="350" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#1D5FA6">Guru (Jupiter) • Lab Certified</text>
+</svg>

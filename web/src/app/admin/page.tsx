@@ -1,0 +1,210 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { adminFetch } from '@/lib/adminApi';
+import { AdminBookings, AdminDashboard, AdminMessages } from '@/components/admin/AdminDashboardAndBookings';
+import { AdminBooks, AdminExperts, AdminProducts } from '@/components/admin/AdminCatalogModules';
+import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, AdminUsers } from '@/components/admin/AdminContentAndSettings';
+
+interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'EDITOR';
+}
+
+type TabKey =
+  | 'dashboard'
+  | 'bookings'
+  | 'experts'
+  | 'books'
+  | 'products'
+  | 'orders'
+  | 'blog'
+  | 'testimonials'
+  | 'pages'
+  | 'settings'
+  | 'messages'
+  | 'users';
+
+const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = {
+  dashboard: { en: 'Dashboard', hi: 'डैशबोर्ड' },
+  bookings: { en: 'Bookings', hi: 'बुकिंग्स' },
+  experts: { en: 'Experts', hi: 'विशेषज्ञ' },
+  books: { en: 'Books', hi: 'पुस्तकें' },
+  products: { en: 'Products', hi: 'उत्पाद (रत्न)' },
+  orders: { en: 'Orders', hi: 'ऑर्डर', adminOnly: true },
+  blog: { en: 'Blog', hi: 'ब्लॉग' },
+  testimonials: { en: 'Testimonials', hi: 'प्रशंसापत्र' },
+  pages: { en: 'Pages & Content', hi: 'पेज एवं सामग्री' },
+  settings: { en: 'Settings', hi: 'सेटिंग्स', adminOnly: true },
+  messages: { en: 'Message Log', hi: 'संदेश लॉग' },
+  users: { en: 'Users', hi: 'उपयोगकर्ता', adminOnly: true }
+};
+
+export default function AdminPage() {
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const [tab, setTab] = useState<TabKey>('dashboard');
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  useEffect(() => {
+    adminFetch<{ user: AdminUser }>('/api/admin/me')
+      .then((res) => setUser(res.user))
+      .catch(() => setUser(null))
+      .finally(() => setChecking(false));
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    try {
+      const res = await adminFetch<{ user: AdminUser }>('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      setUser(res.user);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Login failed');
+    }
+  };
+
+  const handleLogout = async () => {
+    await adminFetch('/api/admin/logout', { method: 'POST' });
+    setUser(null);
+  };
+
+  if (checking) {
+    return <div className="min-h-screen flex items-center justify-center bg-ivory text-navy">Loading...</div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-ivory zodiac-bg flex items-center justify-center p-4">
+        <form onSubmit={handleLogin} className="gold-card w-full max-w-md p-8 space-y-5">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-navy font-serifEn">
+              {lang === 'hi' ? 'शिव एस्ट्रो एडमिन लॉगिन' : 'ShivAstro Admin Sign In'}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+              className="px-3 py-1 rounded-full border border-gold/50 text-xs font-semibold"
+            >
+              {lang === 'en' ? 'हिं' : 'EN'}
+            </button>
+          </div>
+          {loginError && <p className="p-3 rounded-xl bg-ruby/10 text-ruby text-sm">{loginError}</p>}
+          <div>
+            <label className="block text-sm font-medium mb-1">{lang === 'hi' ? 'ईमेल' : 'Email'}</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">{lang === 'hi' ? 'पासवर्ड' : 'Password'}</label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <button type="submit" className="gold-btn w-full py-3 rounded-full text-sm">
+            {lang === 'hi' ? 'लॉगिन करें' : 'Sign In'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const visibleTabs = (Object.keys(LABELS) as TabKey[]).filter(
+    (k) => !LABELS[k].adminOnly || user.role === 'ADMIN'
+  );
+
+  return (
+    <div className="min-h-screen bg-ivory flex flex-col">
+      <header className="bg-pearl border-b border-gold/40 px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <span className="font-bold text-navy text-lg">
+            {lang === 'hi' ? 'शिव एस्ट्रो एडमिन' : 'ShivAstro Admin'}
+          </span>
+          <Link href="/hi" className="text-xs text-royal underline">
+            {lang === 'hi' ? 'वेबसाइट देखें' : 'View Site'}
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-navy/75 hidden sm:inline">
+            {user.name} ({user.role})
+          </span>
+          <div className="inline-flex rounded-full border border-gold/40 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-navy text-pearl' : ''}`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('hi')}
+              className={`px-2.5 py-1 rounded-full ${lang === 'hi' ? 'bg-navy text-pearl' : ''}`}
+            >
+              हिं
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3.5 py-1.5 rounded-full border border-ruby/40 text-ruby text-xs font-semibold"
+          >
+            {lang === 'hi' ? 'लॉगआउट' : 'Logout'}
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 content-start items-start">
+        <aside className="lg:col-span-2 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 self-start">
+          {visibleTabs.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k)}
+              className={`px-3.5 py-2.5 rounded-xl text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                tab === k ? 'bg-navy text-pearl' : 'bg-pearl border border-gold/25 text-navy hover:bg-sand/60'
+              }`}
+            >
+              {LABELS[k][lang]}
+            </button>
+          ))}
+        </aside>
+
+        <main className="lg:col-span-10">
+          {tab === 'dashboard' && <AdminDashboard lang={lang} onNavigate={(t) => setTab(t)} />}
+          {tab === 'bookings' && <AdminBookings lang={lang} />}
+          {tab === 'experts' && <AdminExperts lang={lang} />}
+          {tab === 'books' && <AdminBooks lang={lang} />}
+          {tab === 'products' && <AdminProducts lang={lang} />}
+          {tab === 'orders' && user.role === 'ADMIN' && <AdminOrders lang={lang} />}
+          {tab === 'blog' && <AdminBlog lang={lang} />}
+          {tab === 'testimonials' && <AdminTestimonials lang={lang} />}
+          {tab === 'pages' && <AdminPages lang={lang} />}
+          {tab === 'settings' && user.role === 'ADMIN' && <AdminSettings lang={lang} />}
+          {tab === 'messages' && <AdminMessages lang={lang} />}
+          {tab === 'users' && user.role === 'ADMIN' && <AdminUsers />}
+        </main>
+      </div>
+    </div>
+  );
+}
