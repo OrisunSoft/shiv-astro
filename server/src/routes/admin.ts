@@ -876,6 +876,44 @@ adminRouter.post('/messages/:id/retry', async (req, res, next) => {
 });
 
 // Users (ADMIN only)
+adminRouter.get('/customers', requireAdmin, async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const customers = await prisma.customer.findMany({
+      where: q
+        ? {
+            OR: [
+              { name: { contains: q } },
+              { email: { contains: q } },
+              { mobile: { contains: q } }
+            ]
+          }
+        : undefined,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        mobile: true,
+        createdAt: true,
+        _count: { select: { consultations: true, orders: true, kundlis: true } }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json({ customers });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/customers/:id', requireAdmin, async (req, res, next) => {
+  try {
+    await prisma.customer.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/users', requireAdmin, async (_req, res, next) => {
   try {
     const users = await prisma.adminUser.findMany({

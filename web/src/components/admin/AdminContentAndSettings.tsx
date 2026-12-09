@@ -640,17 +640,40 @@ export function AdminSettings({ lang }: { lang: 'en' | 'hi' }) {
 }
 
 export function AdminUsers() {
+  const [subTab, setSubTab] = useState<'customers' | 'experts' | 'staff'>('customers');
   const [users, setUsers] = useState<Array<{ id: number; name: string; email: string; role: string }>>([]);
+  const [customers, setCustomers] = useState<
+    Array<{
+      id: number;
+      name: string;
+      email: string;
+      mobile: string;
+      createdAt: string;
+      _count: { consultations: number; orders: number; kundlis: number };
+    }>
+  >([]);
+  const [experts, setExperts] = useState<
+    Array<{ id: number; nameEn: string; expertCode?: string | null; email?: string | null; hasLogin?: boolean; active: boolean }>
+  >([]);
+  const [custQuery, setCustQuery] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'ADMIN' | 'EDITOR'>('EDITOR');
 
   const load = useCallback(() => {
-    adminFetch<{ users: typeof users }>('/api/admin/users')
-      .then((res) => setUsers(res.users))
+    Promise.all([
+      adminFetch<{ users: typeof users }>('/api/admin/users'),
+      adminFetch<{ customers: typeof customers }>(`/api/admin/customers${custQuery ? `?q=${encodeURIComponent(custQuery)}` : ''}`),
+      adminFetch<{ experts: typeof experts }>('/api/admin/experts')
+    ])
+      .then(([uRes, cRes, eRes]) => {
+        setUsers(uRes.users);
+        setCustomers(cRes.customers);
+        setExperts(eRes.experts);
+      })
       .catch(console.error);
-  }, []);
+  }, [custQuery]);
 
   useEffect(() => {
     load();
@@ -666,39 +689,172 @@ export function AdminUsers() {
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-      <form onSubmit={handleAdd} className="gold-card p-5 space-y-3">
-        <h3 className="font-bold text-navy">Add Admin / Editor</h3>
-        <input required placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
-        <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
-        <input required type="password" minLength={8} placeholder="Password (min 8)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
-        <select value={role} onChange={(e) => setRole(e.target.value as 'ADMIN' | 'EDITOR')} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]">
-          <option value="EDITOR">EDITOR</option>
-          <option value="ADMIN">ADMIN</option>
-        </select>
-        <button type="submit" className="gold-btn px-5 py-2.5 rounded-full text-sm min-h-[44px]">Create User</button>
-      </form>
-
-      <div className="gold-card p-5 space-y-2">
-        {users.map((u) => (
-          <div key={u.id} className="flex justify-between items-center p-3 rounded-xl bg-ivory border border-gold/30 text-sm">
-            <div>
-              <p className="font-semibold">{u.name} ({u.role})</p>
-              <p className="text-xs text-navy/70">{u.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await adminFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
-                load();
-              }}
-              className="p-2 text-ruby min-w-[40px] min-h-[40px] flex items-center justify-center"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSubTab('customers')}
+          className={`px-4 py-2 rounded-full text-xs font-semibold ${
+            subTab === 'customers' ? 'bg-navy text-pearl' : 'bg-pearl border border-gold/35 text-navy'
+          }`}
+        >
+          Customer Logins ({customers.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('experts')}
+          className={`px-4 py-2 rounded-full text-xs font-semibold ${
+            subTab === 'experts' ? 'bg-navy text-pearl' : 'bg-pearl border border-gold/35 text-navy'
+          }`}
+        >
+          Expert Logins ({experts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('staff')}
+          className={`px-4 py-2 rounded-full text-xs font-semibold ${
+            subTab === 'staff' ? 'bg-navy text-pearl' : 'bg-pearl border border-gold/35 text-navy'
+          }`}
+        >
+          Admin & Editor Staff ({users.length})
+        </button>
       </div>
+
+      {subTab === 'customers' && (
+        <div className="gold-card p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 className="font-bold text-navy">Registered Customer Accounts ({customers.length})</h3>
+            <input
+              type="text"
+              value={custQuery}
+              onChange={(e) => setCustQuery(e.target.value)}
+              placeholder="Search name, email, or mobile..."
+              className="rounded-xl border border-gold/40 bg-ivory px-3.5 py-2 text-xs sm:w-64"
+            />
+          </div>
+          {customers.length === 0 ? (
+            <p className="text-xs text-navy/65">No customer accounts found.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-gold/30 text-navy/70">
+                    <th className="py-2 pr-3">Name</th>
+                    <th className="py-2 pr-3">Email</th>
+                    <th className="py-2 pr-3">Mobile</th>
+                    <th className="py-2 pr-3">Activity</th>
+                    <th className="py-2 pr-3">Joined</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customers.map((c) => (
+                    <tr key={c.id} className="border-b border-gold/15 last:border-0">
+                      <td className="py-2.5 pr-3 font-semibold text-navy">{c.name}</td>
+                      <td className="py-2.5 pr-3">{c.email}</td>
+                      <td className="py-2.5 pr-3 font-mono text-xs">{c.mobile}</td>
+                      <td className="py-2.5 pr-3 text-xs text-navy/75">
+                        {c._count.consultations} Enquiries • {c._count.orders} Orders • {c._count.kundlis} Kundlis
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs text-navy/65">
+                        {new Date(c.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete customer ${c.name}?`)) return;
+                            await adminFetch(`/api/admin/customers/${c.id}`, { method: 'DELETE' });
+                            load();
+                          }}
+                          className="p-1.5 text-ruby hover:bg-ruby/10 rounded-lg"
+                          title="Delete Customer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'experts' && (
+        <div className="gold-card p-5 space-y-3">
+          <h3 className="font-bold text-navy">Expert Portal Credentials</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-gold/30 text-navy/70">
+                  <th className="py-2 pr-3">ID Code</th>
+                  <th className="py-2 pr-3">Expert Name</th>
+                  <th className="py-2 pr-3">Login Email</th>
+                  <th className="py-2">Login Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {experts.map((ex) => (
+                  <tr key={ex.id} className="border-b border-gold/15 last:border-0">
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-royal">{ex.expertCode || '-'}</td>
+                    <td className="py-2.5 pr-3 font-semibold text-navy">{ex.nameEn}</td>
+                    <td className="py-2.5 pr-3">{ex.email || <span className="text-navy/45">Not set</span>}</td>
+                    <td className="py-2.5">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                          ex.hasLogin ? 'bg-pista text-emerald' : 'bg-sand text-navy/70'
+                        }`}
+                      >
+                        {ex.hasLogin ? 'Active Login' : 'No Password Set'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-navy/65">To create or reset an Expert password, edit the Expert in the Experts tab.</p>
+        </div>
+      )}
+
+      {subTab === 'staff' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+          <form onSubmit={handleAdd} className="gold-card p-5 space-y-3">
+            <h3 className="font-bold text-navy">Add Admin / Editor</h3>
+            <input required placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
+            <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
+            <input required type="password" minLength={8} placeholder="Password (min 8)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]" />
+            <select value={role} onChange={(e) => setRole(e.target.value as 'ADMIN' | 'EDITOR')} className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]">
+              <option value="EDITOR">EDITOR</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <button type="submit" className="gold-btn px-5 py-2.5 rounded-full text-sm min-h-[44px]">Create User</button>
+          </form>
+
+          <div className="gold-card p-5 space-y-2">
+            {users.map((u) => (
+              <div key={u.id} className="flex justify-between items-center p-3 rounded-xl bg-ivory border border-gold/30 text-sm">
+                <div>
+                  <p className="font-semibold">{u.name} ({u.role})</p>
+                  <p className="text-xs text-navy/70">{u.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await adminFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+                    load();
+                  }}
+                  className="p-2 text-ruby min-w-[40px] min-h-[40px] flex items-center justify-center"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
