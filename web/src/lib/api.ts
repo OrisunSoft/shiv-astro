@@ -23,7 +23,16 @@ export const API_URL = (() => {
 export function assetUrl(path?: string | null): string {
   if (!path) return '/assets/logo-en.png';
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  if (path.startsWith('/uploads/')) return `${API_URL}${path}`;
+  if (path.startsWith('/uploads/')) {
+    // Never leak 127.0.0.1 into SSR HTML; in production/unified server use relative /uploads/...
+    if (typeof window === 'undefined') {
+      if (ENV_API_URL.includes('hostingersite.com') || process.env.NODE_ENV === 'production') {
+        return path;
+      }
+      return ENV_API_URL + path;
+    }
+    return `${API_URL}${path}`;
+  }
   return path;
 }
 
