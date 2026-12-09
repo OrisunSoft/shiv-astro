@@ -1,17 +1,36 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, LogOut, LogIn, UserPlus, LayoutDashboard } from 'lucide-react';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
-import { assetUrl, PublicSettingsMap } from '@/lib/api';
+import { API_URL, assetUrl, PublicSettingsMap } from '@/lib/api';
 
 export function Navbar({ locale, settings }: { locale: string; settings: PublicSettingsMap }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [customerLoggedIn, setCustomerLoggedIn] = useState(false);
+
+  const isExpertPortal = pathname.startsWith('/expert/dashboard');
+  const isCustomerPortalPath = pathname.startsWith('/account');
+  const isHi = locale === 'hi';
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/api/customer/me`, { credentials: 'include' })
+      .then((r) => {
+        if (active) setCustomerLoggedIn(r.ok);
+      })
+      .catch(() => {
+        if (active) setCustomerLoggedIn(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const logoSrc =
     locale === 'hi'
@@ -25,34 +44,67 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     setOpen(false);
   };
 
-  const links = [
+  const handleCustomerLogout = async () => {
+    await fetch(`${API_URL}/api/customer/logout`, { method: 'POST', credentials: 'include' });
+    setCustomerLoggedIn(false);
+    setOpen(false);
+    router.push('/');
+  };
+
+  const handleExpertLogout = async () => {
+    await fetch(`${API_URL}/api/expert/logout`, { method: 'POST', credentials: 'include' });
+    setOpen(false);
+    router.push('/admin');
+  };
+
+  const showCustomerPortalNav = customerLoggedIn || isCustomerPortalPath;
+
+  const publicLinks = [
     { href: '/', label: t('home') },
     { href: '/about', label: t('about') },
-    { href: '/kundli', label: locale === 'hi' ? 'कुंडली' : 'Kundli' },
-    { href: '/shop', label: t('shop') },
-    { href: '/books', label: t('books') },
+    { href: '/kundli', label: isHi ? 'कुंडली' : 'Kundli' },
     { href: '/talk-to-expert', label: t('talk') },
     { href: '/blog', label: t('blog') },
-    { href: '/login', label: locale === 'hi' ? 'लॉगिन' : 'Login' }
+    { href: '/contact', label: t('contact') }
   ];
+
+  const customerPortalLinks = [
+    { href: '/account', label: isHi ? 'डैशबोर्ड' : 'Dashboard' },
+    { href: '/talk-to-expert', label: isHi ? 'ज्योतिषाचार्य' : 'Experts' },
+    { href: '/shop', label: isHi ? 'रत्न शॉप' : 'Gem Shop' },
+    { href: '/books', label: isHi ? 'पुस्तकें' : 'Books' },
+    { href: '/kundli', label: isHi ? 'कुंडली' : 'Kundli' }
+  ];
+
+  const expertPortalLinks = [
+    { href: '/expert/dashboard', label: isHi ? 'विशेषज्ञ पोर्टल व आईडी कार्ड' : 'Expert Portal & ID Card' }
+  ];
+
+  const activeLinks = isExpertPortal
+    ? expertPortalLinks
+    : showCustomerPortalNav
+    ? customerPortalLinks
+    : publicLinks;
+
+  const brandHref = isExpertPortal ? '/expert/dashboard' : showCustomerPortalNav ? '/account' : '/';
 
   return (
     <header className="sticky top-0 z-40 bg-[#FFFCF5]/95 backdrop-blur-md border-b border-gold/30">
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-[70px] flex items-center justify-between gap-2.5">
-        <Link href="/" className="flex items-center shrink-0 min-h-[40px]" aria-label="ShivAstro Home">
+        <Link href={brandHref} className="flex items-center shrink-0 min-h-[40px]" aria-label="Shiv Astro Group">
           <Image
             src={logoSrc}
-            alt="ShivAstro"
-            width={170}
-            height={42}
+            alt="Shiv Astro Group"
+            width={185}
+            height={46}
             className="h-8 sm:h-11 w-auto object-contain rounded"
             priority
           />
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-6 text-[15px] font-medium text-navy" aria-label="Main Navigation">
-          {links.map((item) => {
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-[14px] xl:text-[15px] font-medium text-navy" aria-label="Main Navigation">
+          {activeLinks.map((item) => {
             const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
             return (
               <Link
@@ -69,16 +121,16 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
         </nav>
 
         {/* Right Controls */}
-        <div className="hidden lg:flex items-center gap-3 shrink-0">
+        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
           <div
-            className="inline-flex items-center rounded-full border border-gold/50 bg-pearl p-0.5 text-sm"
+            className="inline-flex items-center rounded-full border border-gold/50 bg-pearl p-0.5 text-xs"
             role="group"
             aria-label="Language Switch"
           >
             <button
               type="button"
               onClick={() => switchLocale('en')}
-              className={`px-3 py-1.5 rounded-full font-medium transition-colors min-h-[36px] ${
+              className={`px-2.5 py-1.5 rounded-full font-medium transition-colors min-h-[34px] ${
                 locale === 'en' ? 'bg-navy text-pearl' : 'text-navy hover:bg-sand/60'
               }`}
             >
@@ -87,7 +139,7 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
             <button
               type="button"
               onClick={() => switchLocale('hi')}
-              className={`px-3 py-1.5 rounded-full font-medium transition-colors min-h-[36px] ${
+              className={`px-2.5 py-1.5 rounded-full font-medium transition-colors min-h-[34px] ${
                 locale === 'hi' ? 'bg-navy text-pearl' : 'text-navy hover:bg-sand/60'
               }`}
             >
@@ -95,12 +147,51 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
             </button>
           </div>
 
-          <Link
-            href="/talk-to-expert"
-            className="gold-btn px-5 py-2.5 rounded-full text-sm min-h-[44px] inline-flex items-center justify-center whitespace-nowrap"
-          >
-            {t('bookExpert')}
-          </Link>
+          {isExpertPortal ? (
+            <button
+              type="button"
+              onClick={handleExpertLogout}
+              className="px-4 py-2 rounded-full border border-ruby/40 text-ruby text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-ruby/10 min-h-[40px]"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isHi ? 'लॉगआउट' : 'Logout'}
+            </button>
+          ) : showCustomerPortalNav ? (
+            <>
+              <Link
+                href="/account"
+                className="px-3.5 py-2 rounded-full bg-sky-soft text-royal text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px]"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                {isHi ? 'मेरा खाता' : 'Account'}
+              </Link>
+              <button
+                type="button"
+                onClick={handleCustomerLogout}
+                className="px-3.5 py-2 rounded-full border border-ruby/40 text-ruby text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-ruby/10 min-h-[40px]"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                {isHi ? 'लॉगआउट' : 'Logout'}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="px-3.5 py-2 rounded-full border border-royal/30 text-royal text-xs font-semibold hover:bg-sky-soft/50 inline-flex items-center gap-1.5 min-h-[40px] whitespace-nowrap"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {isHi ? 'लॉगिन' : 'Login'}
+              </Link>
+              <Link
+                href="/signup"
+                className="gold-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px] whitespace-nowrap"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                {isHi ? 'साइन अप' : 'Sign Up'}
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile Controls */}
@@ -141,7 +232,7 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
       {/* Compact Solid Ivory Mobile Menu Card */}
       {open && (
         <div className="lg:hidden absolute top-14 right-3 w-64 max-w-[calc(100vw-24px)] bg-[#FFFCF5] border border-gold/60 rounded-2xl p-3 space-y-1 shadow-2xl z-50">
-          {links.map((item) => {
+          {activeLinks.map((item) => {
             const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
             return (
               <Link
@@ -156,13 +247,43 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
               </Link>
             );
           })}
-          <Link
-            href="/talk-to-expert"
-            onClick={() => setOpen(false)}
-            className="gold-btn block text-center px-4 py-2.5 rounded-full text-xs mt-2 min-h-[40px] flex items-center justify-center"
-          >
-            {t('bookExpert')}
-          </Link>
+
+          {isExpertPortal ? (
+            <button
+              type="button"
+              onClick={handleExpertLogout}
+              className="w-full text-center px-4 py-2.5 rounded-full text-xs mt-2 min-h-[40px] border border-ruby/40 text-ruby font-semibold flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isHi ? 'लॉगआउट' : 'Logout'}
+            </button>
+          ) : showCustomerPortalNav ? (
+            <button
+              type="button"
+              onClick={handleCustomerLogout}
+              className="w-full text-center px-4 py-2.5 rounded-full text-xs mt-2 min-h-[40px] border border-ruby/40 text-ruby font-semibold flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isHi ? 'लॉगआउट' : 'Logout'}
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gold/25">
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="px-3 py-2.5 rounded-full border border-royal/30 text-royal text-xs font-semibold flex items-center justify-center min-h-[40px]"
+              >
+                {isHi ? 'लॉगिन' : 'Login'}
+              </Link>
+              <Link
+                href="/signup"
+                onClick={() => setOpen(false)}
+                className="gold-btn px-3 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center min-h-[40px]"
+              >
+                {isHi ? 'साइन अप' : 'Sign Up'}
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </header>

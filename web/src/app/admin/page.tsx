@@ -7,12 +7,14 @@ import { AdminBookings, AdminDashboard, AdminMessages } from '@/components/admin
 import { AdminBooks, AdminExperts, AdminProducts } from '@/components/admin/AdminCatalogModules';
 import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, AdminUsers } from '@/components/admin/AdminContentAndSettings';
 import { AdminEvents } from '@/components/admin/AdminEvents';
+import { ExpertPortalContent } from '@/components/ExpertPortalContent';
 
 interface AdminUser {
   id: number;
   name: string;
   email: string;
-  role: 'ADMIN' | 'EDITOR';
+  role: 'ADMIN' | 'EDITOR' | 'EXPERT';
+  expertCode?: string | null;
 }
 
 type TabKey =
@@ -92,7 +94,7 @@ export default function AdminPage() {
         <form onSubmit={handleLogin} className="gold-card w-full max-w-md p-8 space-y-5">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold text-navy font-serifEn">
-              {lang === 'hi' ? 'शिव एस्ट्रो एडमिन लॉगिन' : 'ShivAstro Admin Sign In'}
+              {lang === 'hi' ? 'शिव एस्ट्रो स्टाफ एवं विशेषज्ञ लॉगिन' : 'Staff & Expert Sign In'}
             </h1>
             <button
               type="button"
@@ -102,14 +104,22 @@ export default function AdminPage() {
               {lang === 'en' ? 'हिं' : 'EN'}
             </button>
           </div>
+          <p className="text-xs text-navy/70">
+            {lang === 'hi'
+              ? 'एडमिन, एडिटर या ज्योतिषाचार्य (ईमेल या आईडी कोड जैसे SAG-EXP-001) से लॉगिन करें'
+              : 'Sign in as Admin, Editor, or Expert (Email or Expert ID e.g. SAG-EXP-001)'}
+          </p>
           {loginError && <p className="p-3 rounded-xl bg-ruby/10 text-ruby text-sm">{loginError}</p>}
           <div>
-            <label className="block text-sm font-medium mb-1">{lang === 'hi' ? 'ईमेल' : 'Email'}</label>
+            <label className="block text-sm font-medium mb-1">
+              {lang === 'hi' ? 'ईमेल या विशेषज्ञ आईडी कोड' : 'Email or Expert ID Code'}
+            </label>
             <input
-              type="email"
+              type="text"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@shivastro.in / SAG-EXP-001"
               className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -127,6 +137,53 @@ export default function AdminPage() {
             {lang === 'hi' ? 'लॉगिन करें' : 'Sign In'}
           </button>
         </form>
+      </div>
+    );
+  }
+
+  if (user.role === 'EXPERT') {
+    return (
+      <div className="min-h-screen bg-ivory flex flex-col">
+        <header className="bg-pearl border-b border-gold/40 px-4 sm:px-6 h-16 flex items-center justify-between print:hidden">
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-navy text-lg">
+              {lang === 'hi' ? 'शिव एस्ट्रो विशेषज्ञ पोर्टल' : 'ShivAstro Expert Portal'}
+            </span>
+            {user.expertCode && (
+              <span className="px-2.5 py-0.5 rounded-full bg-sky-soft text-royal text-xs font-mono font-semibold">
+                {user.expertCode}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-full border border-gold/40 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-navy text-pearl' : ''}`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('hi')}
+                className={`px-2.5 py-1 rounded-full ${lang === 'hi' ? 'bg-navy text-pearl' : ''}`}
+              >
+                हिं
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3.5 py-1.5 rounded-full border border-ruby/40 text-ruby text-xs font-semibold"
+            >
+              {lang === 'hi' ? 'लॉगआउट' : 'Logout'}
+            </button>
+          </div>
+        </header>
+        <main className="flex-1">
+          <ExpertPortalContent lang={lang} onUnauthorized={() => setUser(null)} />
+        </main>
       </div>
     );
   }

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { Sparkles, ShoppingBag } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { Heading } from './Heading';
 import { RashiEmblem } from './RashiEmblem';
@@ -119,7 +119,7 @@ export function RashiStrip({ locale }: { locale: string }) {
             </Link>
           </div>
 
-          {/* Suggested Gemstone Box with Photo & Buy Now */}
+          {/* Informative Gemstone & Consultation Guidance Box (No shopping on Home) */}
           <div className="md:col-span-5 bg-gradient-to-br from-pista/70 to-sky-soft rounded-2xl p-4 border border-gold/40 flex items-center gap-4">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-gold/40 bg-pearl shadow-sm">
               <Image
@@ -131,17 +131,17 @@ export function RashiStrip({ locale }: { locale: string }) {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[11px] uppercase tracking-wider font-semibold text-pista-deep">
-                {locale === 'hi' ? 'सुझाया गया रत्न' : 'Suggested Gemstone'}
+                {locale === 'hi' ? 'राशि अनुसार प्रमुख रत्न' : 'Associated Gemstone'}
               </p>
               <p className="font-bold text-navy text-base truncate mt-0.5">
                 {locale === 'hi' ? selected.gemHi : selected.gemEn}
               </p>
               <Link
-                href={`/shop/${selected.gemSlug}`}
+                href="/kundli"
                 className="gold-btn mt-2.5 px-4 py-1.5 rounded-full text-xs inline-flex items-center gap-1.5 min-h-[36px]"
               >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span>{locale === 'hi' ? 'अभी खरीदें' : 'Buy Now'}</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{locale === 'hi' ? 'कुंडली से जांचें' : 'Check in Kundli'}</span>
               </Link>
             </div>
           </div>

@@ -6,7 +6,8 @@ export interface AuthPayload {
   userId: number;
   email: string;
   name: string;
-  role: 'ADMIN' | 'EDITOR';
+  role: 'ADMIN' | 'EDITOR' | 'EXPERT';
+  expertCode?: string | null;
 }
 
 declare global {

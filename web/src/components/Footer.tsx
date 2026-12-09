@@ -83,8 +83,7 @@ export async function Footer({ locale, settings }: { locale: string; settings: P
             <li><Link href="/policies/refund" className="hover:text-royal py-0.5 inline-block">{tFooter('refund')}</Link></li>
             <li><Link href="/policies/disclaimer" className="hover:text-royal py-0.5 inline-block">{tFooter('disclaimer')}</Link></li>
             <li><Link href="/login" className="hover:text-royal py-0.5 inline-block font-medium text-royal">{locale === 'hi' ? 'ग्राहक लॉगिन' : 'Customer Login'}</Link></li>
-            <li><Link href="/expert/login" className="hover:text-royal py-0.5 inline-block font-medium text-royal">{locale === 'hi' ? 'विशेषज्ञ लॉगिन' : 'Expert Login'}</Link></li>
-            <li><NextLink href="/admin" className="hover:text-royal py-0.5 inline-block font-semibold text-navy">{tFooter('adminLogin')}</NextLink></li>
+            <li><NextLink href="/admin" className="hover:text-royal py-0.5 inline-block font-semibold text-navy">{locale === 'hi' ? 'एडमिन / विशेषज्ञ लॉगिन' : 'Admin & Expert Login'}</NextLink></li>
           </ul>
         </div>
 

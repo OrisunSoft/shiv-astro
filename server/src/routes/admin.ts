@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
@@ -12,6 +13,7 @@ import {
   signAuthToken,
   verifyCsrf
 } from '../middleware/auth.js';
+import { EXPERT_COOKIE_NAME } from './portal.js';
 import {
   uploadPrivatePdf,
   uploadPublicImage,
@@ -27,46 +29,97 @@ export const adminRouter = Router();
 adminRouter.post('/login', async (req, res, next) => {
   try {
     const schema = z.object({
-      email: z.string().email(),
+      email: z.string().trim().min(2),
       password: z.string().min(1)
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Valid email and password are required' });
+      res.status(400).json({ error: 'Email / Expert ID and password are required' });
       return;
     }
 
-    const user = await prisma.adminUser.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
-    if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-      res.status(401).json({ error: 'Invalid email or password' });
+    const identifier = parsed.data.email.trim();
+    const isSecure = process.env.NODE_ENV === 'production' && env.CLIENT_URL.startsWith('https://');
+
+    const adminUser = await prisma.adminUser.findUnique({ where: { email: identifier.toLowerCase() } });
+    if (adminUser && (await bcrypt.compare(parsed.data.password, adminUser.passwordHash))) {
+      const token = signAuthToken({
+        userId: adminUser.id,
+        email: adminUser.email,
+        name: adminUser.name,
+        role: adminUser.role
+      });
+      const csrfToken = crypto.randomBytes(24).toString('hex');
+      res.cookie(AUTH_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isSecure,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+      res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+        httpOnly: false,
+        sameSite: 'lax',
+        secure: isSecure,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+      res.json({
+        user: { id: adminUser.id, name: adminUser.name, email: adminUser.email, role: adminUser.role },
+        csrfToken
+      });
       return;
     }
 
-    const token = signAuthToken({
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role
+    const expert = await prisma.expert.findFirst({
+      where: {
+        OR: [{ email: identifier.toLowerCase() }, { expertCode: identifier.toUpperCase() }]
+      }
     });
-    const csrfToken = crypto.randomBytes(24).toString('hex');
+    if (expert && expert.active && expert.passwordHash && (await bcrypt.compare(parsed.data.password, expert.passwordHash))) {
+      const token = signAuthToken({
+        userId: expert.id,
+        email: expert.email || expert.expertCode || '',
+        name: expert.nameEn,
+        role: 'EXPERT',
+        expertCode: expert.expertCode
+      });
+      const expertToken = jwt.sign(
+        { expertId: expert.id, email: expert.email || expert.expertCode, role: 'EXPERT' },
+        env.JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+      const csrfToken = crypto.randomBytes(24).toString('hex');
+      res.cookie(AUTH_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isSecure,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+      res.cookie(EXPERT_COOKIE_NAME, expertToken, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isSecure,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+      res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+        httpOnly: false,
+        sameSite: 'lax',
+        secure: isSecure,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+      res.json({
+        user: {
+          id: expert.id,
+          name: expert.nameEn,
+          email: expert.email || expert.expertCode || '',
+          role: 'EXPERT',
+          expertCode: expert.expertCode
+        },
+        csrfToken
+      });
+      return;
+    }
 
-    res.cookie(AUTH_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
-    res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-      httpOnly: false,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
-
-    res.json({
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
-      csrfToken
-    });
+    res.status(401).json({ error: 'Invalid credentials or inactive account' });
   } catch (err) {
     next(err);
   }
@@ -74,6 +127,7 @@ adminRouter.post('/login', async (req, res, next) => {
 
 adminRouter.post('/logout', (_req, res) => {
   res.clearCookie(AUTH_COOKIE_NAME);
+  res.clearCookie(EXPERT_COOKIE_NAME);
   res.clearCookie(CSRF_COOKIE_NAME);
   res.json({ ok: true });
 });
@@ -84,6 +138,15 @@ adminRouter.use(verifyCsrf);
 
 adminRouter.get('/me', (req, res) => {
   res.json({ user: req.user, csrfToken: req.cookies?.[CSRF_COOKIE_NAME] || '' });
+});
+
+// Prevent EXPERT role from calling admin-only/editor-only /api/admin/* endpoints
+adminRouter.use((req, res, next) => {
+  if (req.user?.role === 'EXPERT') {
+    res.status(403).json({ error: 'Staff Admin/Editor role required' });
+    return;
+  }
+  next();
 });
 
 adminRouter.get('/dashboard', async (_req, res, next) => {
