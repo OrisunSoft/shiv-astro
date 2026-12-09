@@ -8,10 +8,7 @@ import { Footer } from '@/components/Footer';
 import { FloatingActions } from '@/components/FloatingActions';
 
 export const dynamic = 'force-dynamic';
-
-export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
-}
+export const revalidate = 0;
 
 export default async function LocaleLayout({
   children,

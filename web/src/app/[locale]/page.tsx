@@ -19,6 +19,7 @@ import { SmoothCarousel } from '@/components/SmoothCarousel';
 import { AcharyaBannerSection, ServicesSection } from '@/components/ServicesAndBanner';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage({ params: { locale } }: { params: { locale: string } }) {
   setRequestLocale(locale);
