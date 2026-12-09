@@ -18,6 +18,8 @@ import { MotionReveal } from '@/components/MotionReveal';
 import { SmoothCarousel } from '@/components/SmoothCarousel';
 import { AcharyaBannerSection, ServicesSection } from '@/components/ServicesAndBanner';
 
+export const dynamic = 'force-dynamic';
+
 export default async function HomePage({ params: { locale } }: { params: { locale: string } }) {
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'home' });
