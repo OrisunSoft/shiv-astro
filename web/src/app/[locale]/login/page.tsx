@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
-import { LogIn, UserCheck } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
 import { API_URL } from '@/lib/api';
 
-export default function CustomerLoginPage() {
+export default function UnifiedLoginPage() {
   const { locale } = useParams<{ locale: string }>();
   const isHi = locale === 'hi';
   const router = useRouter();
@@ -21,7 +21,7 @@ export default function CustomerLoginPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${API_URL}/api/customer/login`, {
+      const res = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -29,7 +29,14 @@ export default function CustomerLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || (isHi ? 'लॉगिन विफल रहा' : 'Login failed'));
+        setError(data.error || (isHi ? 'लॉगिन विफल रहा' : 'Invalid credentials'));
+        return;
+      }
+
+      if (data.role === 'ADMIN' || data.role === 'EDITOR') {
+        window.location.href = '/admin';
+      } else if (data.role === 'EXPERT') {
+        router.push('/expert/dashboard');
       } else {
         router.push('/account');
       }
@@ -48,25 +55,26 @@ export default function CustomerLoginPage() {
             <LogIn className="w-6 h-6" />
           </div>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold text-navy">
-            {isHi ? 'ग्राहक लॉगिन' : 'Customer Login'}
+            {isHi ? 'शिव एस्ट्रो ग्रुप लॉगिन' : 'Shiv Astro Group Sign In'}
           </h1>
           <p className="text-xs sm:text-sm text-navy/70">
             {isHi
-              ? 'अपने परामर्श, ऑर्डर, कुंडली और रत्न शॉपिंग देखें'
-              : 'Access your enquiries, orders, Kundlis, gems & books'}
+              ? 'ग्राहक, ज्योतिषाचार्य या एडमिन — अपने विवरण से लॉगिन करें'
+              : 'Customer, Expert, or Admin — your portal opens automatically by role'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-navy mb-1">
-              {isHi ? 'ईमेल पता' : 'Email Address'}
+              {isHi ? 'ईमेल, मोबाइल नंबर या विशेषज्ञ आईडी' : 'Email, Mobile, or Expert ID'}
             </label>
             <input
-              type="email"
+              type="text"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="email@example.com / SAG-EXP-001"
               className="w-full px-4 py-2.5 rounded-xl border border-gold/40 bg-ivory text-sm focus:outline-none focus:ring-2 focus:ring-gold"
             />
           </div>
@@ -88,17 +96,11 @@ export default function CustomerLoginPage() {
           </button>
         </form>
 
-        <div className="text-center text-xs text-navy/75 space-y-2 pt-2 border-t border-gold/25">
+        <div className="text-center text-xs text-navy/75 pt-2 border-t border-gold/25">
           <p>
-            {isHi ? 'नया खाता बनाना है?' : "Don't have an account?"}{' '}
+            {isHi ? 'नया ग्राहक खाता बनाना है?' : 'New customer?'}{' '}
             <Link href="/signup" className="text-royal font-semibold hover:underline">
-              {isHi ? 'साइन अप करें' : 'Sign Up'}
-            </Link>
-          </p>
-          <p>
-            <Link href="/expert/login" className="inline-flex items-center gap-1 text-navy/70 hover:text-royal font-medium">
-              <UserCheck className="w-3.5 h-3.5" />
-              {isHi ? 'ज्योतिषाचार्य / विशेषज्ञ लॉगिन →' : 'Astrologer / Expert Login →'}
+              {isHi ? 'साइन अप करें' : 'Create Account'}
             </Link>
           </p>
         </div>

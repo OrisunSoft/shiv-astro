@@ -69,10 +69,14 @@ export default function AdminPage() {
     e.preventDefault();
     setLoginError('');
     try {
-      const res = await adminFetch<{ user: AdminUser }>('/api/admin/login', {
+      const res = await adminFetch<{ role?: string; user: AdminUser }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
       });
+      if (res.role === 'CUSTOMER' || res.user?.role === ('CUSTOMER' as unknown)) {
+        window.location.href = '/hi/account';
+        return;
+      }
       setUser(res.user);
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Login failed');

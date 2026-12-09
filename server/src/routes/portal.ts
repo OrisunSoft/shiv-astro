@@ -1,9 +1,11 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
+import { AUTH_COOKIE_NAME, CSRF_COOKIE_NAME, signAuthToken } from '../middleware/auth.js';
 
 export const portalRouter = Router();
 
@@ -30,6 +32,104 @@ const signupSchema = z.object({
 const loginSchema = z.object({
   email: z.string().trim().min(2),
   password: z.string().min(1)
+});
+
+// Unified role-resolving login (ADMIN / EDITOR / EXPERT / CUSTOMER)
+portalRouter.post('/auth/login', async (req: Request, res: Response) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Email/ID and password required' });
+    return;
+  }
+  const identifier = parsed.data.email.trim();
+  const password = parsed.data.password;
+  const opts = cookieOpts();
+
+  // 1. Check Admin / Editor
+  const adminUser = await prisma.adminUser.findUnique({ where: { email: identifier.toLowerCase() } });
+  if (adminUser && (await bcrypt.compare(password, adminUser.passwordHash))) {
+    const token = signAuthToken({
+      userId: adminUser.id,
+      email: adminUser.email,
+      name: adminUser.name,
+      role: adminUser.role
+    });
+    const csrfToken = crypto.randomBytes(24).toString('hex');
+    res.clearCookie(CUSTOMER_COOKIE_NAME);
+    res.clearCookie(EXPERT_COOKIE_NAME);
+    res.cookie(AUTH_COOKIE_NAME, token, opts);
+    res.cookie(CSRF_COOKIE_NAME, csrfToken, { ...opts, httpOnly: false });
+    res.json({
+      role: adminUser.role,
+      user: { id: adminUser.id, name: adminUser.name, email: adminUser.email, role: adminUser.role },
+      csrfToken
+    });
+    return;
+  }
+
+  // 2. Check Expert (by email or expertCode)
+  const expert = await prisma.expert.findFirst({
+    where: {
+      OR: [{ email: identifier.toLowerCase() }, { expertCode: identifier.toUpperCase() }]
+    }
+  });
+  if (expert && expert.active && expert.passwordHash && (await bcrypt.compare(password, expert.passwordHash))) {
+    const staffToken = signAuthToken({
+      userId: expert.id,
+      email: expert.email || expert.expertCode || '',
+      name: expert.nameEn,
+      role: 'EXPERT',
+      expertCode: expert.expertCode
+    });
+    const expertToken = jwt.sign(
+      { expertId: expert.id, email: expert.email || expert.expertCode, role: 'EXPERT' },
+      env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    const csrfToken = crypto.randomBytes(24).toString('hex');
+    res.clearCookie(CUSTOMER_COOKIE_NAME);
+    res.cookie(AUTH_COOKIE_NAME, staffToken, opts);
+    res.cookie(EXPERT_COOKIE_NAME, expertToken, opts);
+    res.cookie(CSRF_COOKIE_NAME, csrfToken, { ...opts, httpOnly: false });
+    res.json({
+      role: 'EXPERT',
+      user: {
+        id: expert.id,
+        name: expert.nameEn,
+        email: expert.email || expert.expertCode || '',
+        expertCode: expert.expertCode,
+        role: 'EXPERT'
+      },
+      csrfToken
+    });
+    return;
+  }
+
+  // 3. Check Customer (by email or mobile)
+  const cleanMob = identifier.replace(/\D/g, '').slice(-10);
+  const customer = await prisma.customer.findFirst({
+    where: {
+      OR: [
+        { email: identifier.toLowerCase() },
+        ...(cleanMob.length === 10 ? [{ mobile: cleanMob }] : [])
+      ]
+    }
+  });
+  if (customer && (await bcrypt.compare(password, customer.passwordHash))) {
+    const token = jwt.sign({ customerId: customer.id, email: customer.email, role: 'CUSTOMER' }, env.JWT_SECRET, {
+      expiresIn: '7d'
+    });
+    res.clearCookie(AUTH_COOKIE_NAME);
+    res.clearCookie(EXPERT_COOKIE_NAME);
+    res.cookie(CUSTOMER_COOKIE_NAME, token, opts);
+    res.json({
+      role: 'CUSTOMER',
+      user: { id: customer.id, name: customer.name, email: customer.email, mobile: customer.mobile, role: 'CUSTOMER' }
+    });
+    return;
+  }
+
+  res.status(401).json({ error: 'Invalid credentials' });
 });
 
 portalRouter.post('/customer/signup', async (req: Request, res: Response) => {
