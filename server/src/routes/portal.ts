@@ -1,0 +1,314 @@
+import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { env } from '../lib/env.js';
+
+export const portalRouter = Router();
+
+export const CUSTOMER_COOKIE_NAME = 'shivastro_customer_token';
+export const EXPERT_COOKIE_NAME = 'shivastro_expert_token';
+
+function cookieOpts() {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production' && env.CLIENT_URL.startsWith('https://'),
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  };
+}
+
+// ---------------- CUSTOMER AUTH ----------------
+const signupSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().toLowerCase(),
+  mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile required'),
+  password: z.string().min(6).max(100)
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().min(2),
+  password: z.string().min(1)
+});
+
+portalRouter.post('/customer/signup', async (req: Request, res: Response) => {
+  const parsed = signupSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid signup fields', details: parsed.error.flatten() });
+    return;
+  }
+  const existing = await prisma.customer.findUnique({ where: { email: parsed.data.email } });
+  if (existing) {
+    res.status(409).json({ error: 'Email already registered. Please login.' });
+    return;
+  }
+  const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+  const customer = await prisma.customer.create({
+    data: {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      mobile: parsed.data.mobile,
+      passwordHash
+    },
+    select: { id: true, name: true, email: true, mobile: true, createdAt: true }
+  });
+
+  const token = jwt.sign({ customerId: customer.id, email: customer.email, role: 'CUSTOMER' }, env.JWT_SECRET, {
+    expiresIn: '7d'
+  });
+  res.cookie(CUSTOMER_COOKIE_NAME, token, cookieOpts());
+  res.status(201).json({ customer });
+});
+
+portalRouter.post('/customer/login', async (req: Request, res: Response) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Email and password required' });
+    return;
+  }
+  const customer = await prisma.customer.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+  if (!customer) {
+    res.status(401).json({ error: 'Invalid email or password' });
+    return;
+  }
+  const valid = await bcrypt.compare(parsed.data.password, customer.passwordHash);
+  if (!valid) {
+    res.status(401).json({ error: 'Invalid email or password' });
+    return;
+  }
+  const token = jwt.sign({ customerId: customer.id, email: customer.email, role: 'CUSTOMER' }, env.JWT_SECRET, {
+    expiresIn: '7d'
+  });
+  res.cookie(CUSTOMER_COOKIE_NAME, token, cookieOpts());
+  res.json({
+    customer: {
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      mobile: customer.mobile
+    }
+  });
+});
+
+portalRouter.post('/customer/logout', (_req: Request, res: Response) => {
+  res.clearCookie(CUSTOMER_COOKIE_NAME);
+  res.json({ ok: true });
+});
+
+portalRouter.get('/customer/me', async (req: Request, res: Response) => {
+  const token = req.cookies?.[CUSTOMER_COOKIE_NAME];
+  if (!token) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { customerId: number; role: string };
+    if (decoded.role !== 'CUSTOMER') {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+    const customer = await prisma.customer.findUnique({
+      where: { id: decoded.customerId },
+      select: { id: true, name: true, email: true, mobile: true, createdAt: true }
+    });
+    if (!customer) {
+      res.status(401).json({ error: 'Account not found' });
+      return;
+    }
+
+    const [consultations, orders, kundlis, settingsRows] = await Promise.all([
+      prisma.consultation.findMany({
+        where: { OR: [{ customerId: customer.id }, { mobile: customer.mobile }] },
+        include: { expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 30
+      }),
+      prisma.order.findMany({
+        where: { OR: [{ customerId: customer.id }, { mobile: customer.mobile }] },
+        include: {
+          book: { select: { id: true, titleEn: true, titleHi: true, slug: true } },
+          product: { select: { id: true, nameEn: true, nameHi: true, slug: true } }
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 30
+      }),
+      prisma.savedKundli.findMany({
+        where: { customerId: customer.id },
+        orderBy: { createdAt: 'desc' },
+        take: 20
+      }),
+      prisma.setting.findMany({
+        where: { key: { in: ['upi_id', 'upi_qr_url', 'whatsapp_number', 'call_number'] } }
+      })
+    ]);
+
+    const paymentSettings: Record<string, string> = {};
+    for (const s of settingsRows) {
+      if (s.value) paymentSettings[s.key] = s.value;
+    }
+
+    res.json({ customer, consultations, orders, kundlis, paymentSettings });
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired session' });
+  }
+});
+
+// ---------------- EXPERT AUTH & PORTAL ----------------
+portalRouter.post('/expert/login', async (req: Request, res: Response) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Email/ID and password required' });
+    return;
+  }
+  const identifier = parsed.data.email.trim();
+  const expert = await prisma.expert.findFirst({
+    where: {
+      OR: [{ email: identifier.toLowerCase() }, { expertCode: identifier.toUpperCase() }]
+    }
+  });
+  if (!expert || !expert.passwordHash || !expert.active) {
+    res.status(401).json({ error: 'Invalid credentials or inactive account' });
+    return;
+  }
+  const valid = await bcrypt.compare(parsed.data.password, expert.passwordHash);
+  if (!valid) {
+    res.status(401).json({ error: 'Invalid credentials' });
+    return;
+  }
+  const token = jwt.sign(
+    { expertId: expert.id, email: expert.email || expert.expertCode, role: 'EXPERT' },
+    env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+  res.cookie(EXPERT_COOKIE_NAME, token, cookieOpts());
+  res.json({
+    expert: {
+      id: expert.id,
+      expertCode: expert.expertCode,
+      email: expert.email,
+      nameEn: expert.nameEn,
+      nameHi: expert.nameHi,
+      photoUrl: expert.photoUrl
+    }
+  });
+});
+
+portalRouter.post('/expert/logout', (_req: Request, res: Response) => {
+  res.clearCookie(EXPERT_COOKIE_NAME);
+  res.json({ ok: true });
+});
+
+portalRouter.get('/expert/me', async (req: Request, res: Response) => {
+  const token = req.cookies?.[EXPERT_COOKIE_NAME];
+  if (!token) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { expertId: number; role: string };
+    if (decoded.role !== 'EXPERT') {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+    const expert = await prisma.expert.findUnique({
+      where: { id: decoded.expertId },
+      select: {
+        id: true,
+        expertCode: true,
+        email: true,
+        nameEn: true,
+        nameHi: true,
+        specialityEn: true,
+        specialityHi: true,
+        bioEn: true,
+        bioHi: true,
+        photoUrl: true,
+        experienceYears: true,
+        languages: true,
+        whatsapp: true,
+        rating: true,
+        active: true,
+        createdAt: true
+      }
+    });
+    if (!expert || !expert.active) {
+      res.status(401).json({ error: 'Expert account inactive or not found' });
+      return;
+    }
+
+    const [consultations, events, settingsRows] = await Promise.all([
+      prisma.consultation.findMany({
+        where: { OR: [{ expertId: expert.id }, { expertId: null }] },
+        orderBy: { createdAt: 'desc' },
+        take: 100
+      }),
+      prisma.event.findMany({
+        where: {
+          active: true,
+          experts: { some: { expertId: expert.id } }
+        },
+        include: {
+          experts: {
+            include: {
+              expert: { select: { id: true, nameEn: true, nameHi: true, photoUrl: true, expertCode: true } }
+            }
+          }
+        },
+        orderBy: { eventDate: 'asc' }
+      }),
+      prisma.setting.findMany({
+        where: { key: { in: ['upi_id', 'upi_qr_url', 'whatsapp_number', 'call_number'] } }
+      })
+    ]);
+
+    const paymentSettings: Record<string, string> = {};
+    for (const s of settingsRows) {
+      if (s.value) paymentSettings[s.key] = s.value;
+    }
+
+    res.json({ expert, consultations, events, paymentSettings });
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired session' });
+  }
+});
+
+portalRouter.patch('/expert/consultations/:id', async (req: Request, res: Response) => {
+  const token = req.cookies?.[EXPERT_COOKIE_NAME];
+  if (!token) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { expertId: number; role: string };
+    if (decoded.role !== 'EXPERT') {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+    const id = Number(req.params.id);
+    const existing = await prisma.consultation.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ error: 'Enquiry not found' });
+      return;
+    }
+    if (existing.expertId && existing.expertId !== decoded.expertId) {
+      res.status(403).json({ error: 'Assigned to another expert' });
+      return;
+    }
+    const { status, notes } = req.body as {
+      status?: 'NEW' | 'CONTACTED' | 'CONFIRMED' | 'DONE' | 'CANCELLED';
+      notes?: string;
+    };
+    const updated = await prisma.consultation.update({
+      where: { id },
+      data: {
+        ...(status ? { status } : {}),
+        ...(typeof notes === 'string' ? { notes } : {}),
+        expertId: existing.expertId ?? decoded.expertId
+      }
+    });
+    res.json({ consultation: updated });
+  } catch {
+    res.status(401).json({ error: 'Invalid session' });
+  }
+});

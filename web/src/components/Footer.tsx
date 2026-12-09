@@ -65,10 +65,12 @@ export async function Footer({ locale, settings }: { locale: string; settings: P
           <ul className="space-y-1.5 text-xs sm:text-sm text-navy/85">
             <li><Link href="/" className="hover:text-royal py-0.5 inline-block">{tNav('home')}</Link></li>
             <li><Link href="/about" className="hover:text-royal py-0.5 inline-block">{tNav('about')}</Link></li>
+            <li><Link href="/kundli" className="hover:text-royal py-0.5 inline-block">{locale === 'hi' ? 'कुंडली निर्माण' : 'Janam Kundli'}</Link></li>
             <li><Link href="/shop" className="hover:text-royal py-0.5 inline-block">{tNav('shop')}</Link></li>
             <li><Link href="/books" className="hover:text-royal py-0.5 inline-block">{tNav('books')}</Link></li>
             <li><Link href="/talk-to-expert" className="hover:text-royal py-0.5 inline-block">{tNav('talk')}</Link></li>
             <li><Link href="/blog" className="hover:text-royal py-0.5 inline-block">{tNav('blog')}</Link></li>
+            <li><Link href="/contact" className="hover:text-royal py-0.5 inline-block">{tNav('contact')}</Link></li>
           </ul>
         </div>
 
@@ -80,6 +82,8 @@ export async function Footer({ locale, settings }: { locale: string; settings: P
             <li><Link href="/policies/terms" className="hover:text-royal py-0.5 inline-block">{tFooter('terms')}</Link></li>
             <li><Link href="/policies/refund" className="hover:text-royal py-0.5 inline-block">{tFooter('refund')}</Link></li>
             <li><Link href="/policies/disclaimer" className="hover:text-royal py-0.5 inline-block">{tFooter('disclaimer')}</Link></li>
+            <li><Link href="/login" className="hover:text-royal py-0.5 inline-block font-medium text-royal">{locale === 'hi' ? 'ग्राहक लॉगिन' : 'Customer Login'}</Link></li>
+            <li><Link href="/expert/login" className="hover:text-royal py-0.5 inline-block font-medium text-royal">{locale === 'hi' ? 'विशेषज्ञ लॉगिन' : 'Expert Login'}</Link></li>
             <li><NextLink href="/admin" className="hover:text-royal py-0.5 inline-block font-semibold text-navy">{tFooter('adminLogin')}</NextLink></li>
           </ul>
         </div>

@@ -28,11 +28,12 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   const links = [
     { href: '/', label: t('home') },
     { href: '/about', label: t('about') },
+    { href: '/kundli', label: locale === 'hi' ? 'कुंडली' : 'Kundli' },
     { href: '/shop', label: t('shop') },
     { href: '/books', label: t('books') },
     { href: '/talk-to-expert', label: t('talk') },
     { href: '/blog', label: t('blog') },
-    { href: '/contact', label: t('contact') }
+    { href: '/login', label: locale === 'hi' ? 'लॉगिन' : 'Login' }
   ];
 
   return (

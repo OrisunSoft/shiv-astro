@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import path from 'path';
 import fs from 'fs';
 import { prisma } from '../lib/prisma.js';
+import { env } from '../lib/env.js';
 import { uploadPublicImage, privateDir, publicDir } from '../middleware/upload.js';
 import { sendWhatsAppMessage, getAdminWhatsAppNumber, buildWaMeLink } from '../services/whatsapp.js';
 import { verifyDownloadToken } from '../services/signedUrl.js';
@@ -76,9 +78,58 @@ publicRouter.get('/experts', async (req, res, next) => {
     const featured = req.query.featured === 'true';
     const experts = await prisma.expert.findMany({
       where: { active: true, ...(featured ? { featured: true } : {}) },
+      select: {
+        id: true,
+        expertCode: true,
+        nameEn: true,
+        nameHi: true,
+        specialityEn: true,
+        specialityHi: true,
+        bioEn: true,
+        bioHi: true,
+        photoUrl: true,
+        experienceYears: true,
+        languages: true,
+        whatsapp: true,
+        rating: true,
+        featured: true,
+        active: true,
+        sortOrder: true,
+        createdAt: true
+      },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }]
     });
     res.json({ experts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get('/events', async (req, res, next) => {
+  try {
+    const featured = req.query.featured === 'true';
+    const events = await prisma.event.findMany({
+      where: { active: true, ...(featured ? { featured: true } : {}) },
+      include: {
+        experts: {
+          include: {
+            expert: {
+              select: {
+                id: true,
+                expertCode: true,
+                nameEn: true,
+                nameHi: true,
+                specialityEn: true,
+                specialityHi: true,
+                photoUrl: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: { eventDate: 'asc' }
+    });
+    res.json({ events });
   } catch (err) {
     next(err);
   }
@@ -115,6 +166,17 @@ publicRouter.post('/consultations', consultationLimiter, async (req, res, next) 
       ? await prisma.expert.findUnique({ where: { id: data.expertId } })
       : null;
 
+    let customerId: number | null = null;
+    try {
+      const token = req.cookies?.shivastro_customer_token;
+      if (token) {
+        const decoded = jwt.verify(token, env.JWT_SECRET) as { customerId?: number; role?: string };
+        if (decoded?.role === 'CUSTOMER' && decoded.customerId) customerId = decoded.customerId;
+      }
+    } catch {
+      customerId = null;
+    }
+
     const consultation = await prisma.consultation.create({
       data: {
         name: data.name,
@@ -125,6 +187,7 @@ publicRouter.post('/consultations', consultationLimiter, async (req, res, next) 
         question: data.question || null,
         language: data.language,
         expertId: expert?.id ?? null,
+        customerId,
         consent: true,
         status: 'NEW'
       }

@@ -1,21 +1,18 @@
 import Image from 'next/image';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Star, ShieldCheck, BookOpen, ArrowRight } from 'lucide-react';
+import { Star, ArrowRight, Calendar, MapPin, Phone, User, Sparkles } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { assetUrl, fetchApi, getSettingText, pickLang, PublicSettingsMap } from '@/lib/api';
-import { BlogPost, Book, Expert, Product, Testimonial } from '@/lib/types';
+import { BlogPost, EventItem, Expert, Testimonial } from '@/lib/types';
 import {
   FALLBACK_BLOG,
-  FALLBACK_BOOKS,
   FALLBACK_EXPERTS,
-  FALLBACK_PRODUCTS,
   FALLBACK_TESTIMONIALS
 } from '@/lib/fallbackData';
 import { HeroSection } from '@/components/HeroSection';
 import { RashiStrip } from '@/components/RashiStrip';
 import { Heading } from '@/components/Heading';
 import { MotionReveal } from '@/components/MotionReveal';
-import { SmoothCarousel } from '@/components/SmoothCarousel';
 import { AcharyaBannerSection, ServicesSection } from '@/components/ServicesAndBanner';
 
 export const dynamic = 'force-dynamic';
@@ -24,25 +21,22 @@ export const revalidate = 0;
 export default async function HomePage({ params: { locale } }: { params: { locale: string } }) {
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'home' });
-  const tBooks = await getTranslations({ locale, namespace: 'books' });
-  const tShop = await getTranslations({ locale, namespace: 'shop' });
   const tFloat = await getTranslations({ locale, namespace: 'floating' });
 
-  const [settingsRes, expertsRes, productsRes, booksRes, testimonialsRes, blogRes] = await Promise.all([
+  const [settingsRes, expertsRes, eventsRes, testimonialsRes, blogRes] = await Promise.all([
     fetchApi<{ settings: PublicSettingsMap }>('/api/settings/public'),
     fetchApi<{ experts: Expert[] }>('/api/experts?featured=true'),
-    fetchApi<{ products: Product[] }>('/api/products'),
-    fetchApi<{ books: Book[] }>('/api/books'),
+    fetchApi<{ events: EventItem[] }>('/api/events?featured=true'),
     fetchApi<{ testimonials: Testimonial[] }>('/api/testimonials?featured=true'),
     fetchApi<{ posts: BlogPost[] }>('/api/blog?limit=3')
   ]);
 
   const settings = settingsRes?.settings ?? {};
   const experts = (expertsRes?.experts?.length ? expertsRes.experts : FALLBACK_EXPERTS).slice(0, 3);
-  const products = productsRes?.products?.length ? productsRes.products : FALLBACK_PRODUCTS;
-  const books = booksRes?.books?.length ? booksRes.books : FALLBACK_BOOKS;
+  const events = (eventsRes?.events ?? []).slice(0, 4);
   const testimonials = (testimonialsRes?.testimonials?.length ? testimonialsRes.testimonials : FALLBACK_TESTIMONIALS).slice(0, 4);
   const posts = (blogRes?.posts?.length ? blogRes.posts : FALLBACK_BLOG).slice(0, 3);
+  const isHi = locale === 'hi';
 
   const headline = getSettingText(
     settings,
@@ -163,104 +157,124 @@ export default async function HomePage({ params: { locale } }: { params: { local
       {/* 4B. Our Services (हमारी सेवाएँ) */}
       <ServicesSection locale={locale} />
 
-      {/* 5. Featured Gems & Books */}
-      <section className="py-9 sm:py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        {/* Featured Gems */}
-        <div>
-          <div className="flex items-end justify-between gap-4 mb-5">
-            <Heading as="h2" locale={locale} className="text-3xl font-semibold">
-              {t('featuredGems')}
+      {/* 5. Janam Kundli & Upcoming Events */}
+      <section className="py-9 sm:py-11 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        {/* Janam Kundli Highlight */}
+        <div className="bg-gradient-to-r from-[#FAF8F5] via-pearl to-sky-soft/60 border border-gold/45 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-soft">
+          <div className="space-y-2 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-royal">
+              <Sparkles className="w-4 h-4 text-gold-dark" />
+              {isHi ? 'स्विस एफेमेरिस आधारित' : 'Swiss Ephemeris Powered'}
+            </span>
+            <Heading as="h2" locale={locale} className="text-2xl sm:text-3xl font-bold">
+              {isHi ? 'निःशुल्क वैदिक जन्म कुंडली बनाएं' : 'Generate Your Vedic Janam Kundli'}
             </Heading>
-            <Link href="/shop" className="text-royal font-semibold inline-flex items-center gap-1 hover:underline text-sm">
-              {t('viewShop')} <ArrowRight className="w-4 h-4" />
+            <p className="text-sm text-navy/80 leading-relaxed">
+              {isHi
+                ? 'सटीक लाहिड़ी अयनांश गणना के साथ लग्न (D1), नवांश (D9), चंद्र कुंडली (उत्तर एवं दक्षिण भारतीय SVG चार्ट), ग्रह अंश तालिका, 120-वर्षीय विंशोत्तरी दशा और ज्योतिषीय विश्लेषण तुरंत प्राप्त करें।'
+                : 'Get exact Lahiri Ayanamsa calculations, interactive North & South Indian SVG charts (D1, D9, Chandra), planetary degrees, 120-year Vimshottari Dasha, and grounded Vedic insights.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link
+              href="/kundli"
+              className="gold-btn px-6 py-3 rounded-full text-sm font-semibold inline-flex items-center gap-2 min-h-[46px]"
+            >
+              {isHi ? 'कुंडली अभी बनाएं' : 'Generate Kundli Now'}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/login"
+              className="px-5 py-3 rounded-full border border-royal/30 bg-pearl text-royal text-sm font-semibold hover:bg-sky-soft/40 min-h-[46px] inline-flex items-center"
+            >
+              {isHi ? 'ग्राहक पोर्टल / लॉगिन' : 'Customer Login'}
             </Link>
           </div>
-          <SmoothCarousel label={t('featuredGems')}>
-            {products.map((p) => {
-              const firstImg = Array.isArray(p.images) && p.images[0] ? p.images[0] : null;
-              return (
-                <Link
-                  key={p.id}
-                  href={`/shop/${p.slug}`}
-                  className="gold-card p-4 w-[250px] sm:w-[270px] shrink-0 snap-start flex flex-col justify-between group"
-                >
-                  <div>
-                    <div className="relative aspect-square rounded-xl overflow-hidden bg-sky-soft mb-3 border border-royal/10">
-                      <Image
-                        src={assetUrl(firstImg)}
-                        alt={pickLang(locale, p.nameEn, p.nameHi)}
-                        fill
-                        className="object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                      />
-                      {p.certified && (
-                        <span className="absolute top-2.5 left-2.5 bg-emerald text-pearl text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1 shadow-sm">
-                          <ShieldCheck className="w-3.5 h-3.5" /> {tShop('certified')}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-semibold text-navy text-base line-clamp-2">{pickLang(locale, p.nameEn, p.nameHi)}</h3>
-                    <p className="text-xs text-royal font-medium mt-1">
-                      {p.planet} {p.rashi ? `• ${p.rashi}` : ''} {p.carat ? `• ${p.carat} ct` : ''}
-                    </p>
-                  </div>
-                  <div className="mt-3 pt-2.5 border-t border-royal/10 flex items-center justify-between gap-2">
-                    <p className="text-lg font-bold text-navy">₹{Number(p.price).toLocaleString('en-IN')}</p>
-                    <span className="gold-btn px-3.5 py-1.5 rounded-full text-xs inline-flex items-center">
-                      {tShop('enquireBuy')}
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </SmoothCarousel>
         </div>
 
-        {/* Featured Books */}
-        <div>
-          <div className="flex items-end justify-between gap-4 mb-8">
-            <Heading as="h2" locale={locale} className="text-3xl font-semibold">
-              {t('featuredBooks')}
-            </Heading>
-            <Link href="/books" className="text-royal font-semibold inline-flex items-center gap-1 hover:underline text-sm">
-              {t('viewBooks')} <ArrowRight className="w-4 h-4" />
-            </Link>
+        {/* Upcoming Events */}
+        {events.length > 0 && (
+          <div>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <div>
+                <Heading as="h2" locale={locale} className="text-3xl font-semibold">
+                  {isHi ? 'आगामी कार्यक्रम एवं अनुष्ठान' : 'Upcoming Events & Shivirs'}
+                </Heading>
+                <p className="text-sm text-navy/75 mt-1">
+                  {isHi ? 'कथा, अनुष्ठान एवं प्रत्यक्ष परामर्श शिविर' : 'Sacred Katha, Anushthan & in-person consultation camps'}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {events.map((ev) => (
+                <div key={ev.id} className="gold-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-soft text-royal text-xs font-semibold">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {new Date(ev.eventDate).toLocaleString(isHi ? 'hi-IN' : 'en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short'
+                        })}
+                      </span>
+                    </div>
+                    <h3 className="font-heading text-xl font-bold text-navy">
+                      {pickLang(locale, ev.titleEn, ev.titleHi)}
+                    </h3>
+                    {(ev.descriptionEn || ev.descriptionHi) && (
+                      <p className="text-xs sm:text-sm text-navy/80 line-clamp-2">
+                        {pickLang(locale, ev.descriptionEn, ev.descriptionHi)}
+                      </p>
+                    )}
+                    <div className="text-xs space-y-1.5 pt-2 border-t border-gold/20 text-navy/85">
+                      <p className="flex items-start gap-2">
+                        <MapPin className="w-4 h-4 text-gold-dark shrink-0 mt-0.5" />
+                        <span>{pickLang(locale, ev.venueEn, ev.venueHi)}</span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <User className="w-4 h-4 text-royal shrink-0" />
+                        <span>
+                          {isHi ? 'संपर्क:' : 'Contact:'} <strong>{ev.contactPerson}</strong>
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <Phone className="w-4 h-4 text-emerald shrink-0" />
+                        <a href={`tel:${ev.contactPhone}`} className="text-royal font-semibold hover:underline">
+                          {ev.contactPhone}
+                        </a>
+                      </p>
+                    </div>
+                  </div>
+
+                  {ev.experts?.length > 0 && (
+                    <div className="pt-3 border-t border-gold/20 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold text-navy/65">
+                        {isHi ? 'विशेषज्ञ:' : 'Experts:'}
+                      </span>
+                      {ev.experts.map(({ expert }) => (
+                        <span
+                          key={expert.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ivory border border-gold/30 text-[11px] font-semibold text-navy"
+                        >
+                          {expert.photoUrl && (
+                            <Image
+                              src={assetUrl(expert.photoUrl)}
+                              alt={expert.nameEn}
+                              width={18}
+                              height={18}
+                              className="w-4 h-4 rounded-full object-cover"
+                            />
+                          )}
+                          {pickLang(locale, expert.nameEn, expert.nameHi)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-          <SmoothCarousel label={t('featuredBooks')}>
-            {books.map((b) => (
-              <Link
-                key={b.id}
-                href={`/books/${b.slug}`}
-                className="gold-card overflow-hidden w-[210px] sm:w-[240px] shrink-0 snap-start flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="relative w-full aspect-[2/3] overflow-hidden bg-sky-soft">
-                    <Image
-                      src={assetUrl(b.coverUrl)}
-                      alt={pickLang(locale, b.titleEn, b.titleHi)}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <span className="absolute top-2.5 left-2.5 text-[11px] px-2.5 py-0.5 rounded-full bg-pearl/95 text-navy font-semibold inline-flex items-center gap-1 shadow-sm">
-                      <BookOpen className="w-3 h-3 text-royal" /> {tBooks('pdfBadge')}
-                    </span>
-                  </div>
-                  <div className="p-4 pb-2">
-                    <span className="inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-pista text-pista-deep font-semibold mb-1.5">
-                      {b.isFree ? tBooks('free') : `₹${Number(b.price).toLocaleString('en-IN')}`}
-                    </span>
-                    <h3 className="font-bold text-navy text-base leading-snug line-clamp-2">{pickLang(locale, b.titleEn, b.titleHi)}</h3>
-                    <p className="text-xs text-navy/65 mt-1 truncate">{pickLang(locale, b.authorEn, b.authorHi)}</p>
-                  </div>
-                </div>
-                <div className="px-4 pb-4 pt-2">
-                  <span className="gold-btn w-full py-2 rounded-full text-xs flex items-center justify-center">
-                    {b.isFree ? tBooks('downloadFree') : tShop('enquireBuy')}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </SmoothCarousel>
-        </div>
+        )}
       </section>
 
       {/* 6. How It Works (Pista Green calm section) */}

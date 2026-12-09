@@ -51,6 +51,9 @@ model Setting {
 
 model Expert {
   id              Int            @id @default(autoincrement())
+  expertCode      String?        @unique
+  email           String?        @unique
+  passwordHash    String?
   nameEn          String
   nameHi          String?
   specialityEn    String?
@@ -66,24 +69,39 @@ model Expert {
   active          Boolean        @default(true)
   sortOrder       Int            @default(0)
   consultations   Consultation[]
+  events          EventExpert[]
   createdAt       DateTime       @default(now())
 }
 
+model Customer {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  mobile        String
+  passwordHash  String
+  consultations Consultation[]
+  orders        Order[]
+  kundlis       SavedKundli[]
+  createdAt     DateTime       @default(now())
+}
+
 model Consultation {
-  id        Int           @id @default(autoincrement())
-  name      String
-  place     String
-  mobile    String
-  birthDate DateTime
-  birthTime String?
-  question  String?       @db.Text
-  language  String        @default("hi")
-  expertId  Int?
-  expert    Expert?       @relation(fields: [expertId], references: [id])
-  status    ConsultStatus @default(NEW)
-  notes     String?       @db.Text
-  consent   Boolean       @default(true)
-  createdAt DateTime      @default(now())
+  id         Int           @id @default(autoincrement())
+  name       String
+  place      String
+  mobile     String
+  birthDate  DateTime
+  birthTime  String?
+  question   String?       @db.Text
+  language   String        @default("hi")
+  expertId   Int?
+  expert     Expert?       @relation(fields: [expertId], references: [id])
+  customerId Int?
+  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  status     ConsultStatus @default(NEW)
+  notes      String?       @db.Text
+  consent    Boolean       @default(true)
+  createdAt  DateTime      @default(now())
 
   @@index([status, createdAt])
 }
@@ -144,6 +162,8 @@ model Order {
   book            Book?       @relation(fields: [bookId], references: [id])
   productId       Int?
   product         Product?    @relation(fields: [productId], references: [id])
+  customerId      Int?
+  customer        Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
   name            String
   mobile          String
   address         String?     @db.Text
@@ -208,4 +228,51 @@ model MessageLog {
   status    String
   error     String?  @db.Text
   createdAt DateTime @default(now())
+}
+
+model Event {
+  id            Int           @id @default(autoincrement())
+  titleEn       String
+  titleHi       String?
+  descriptionEn String?       @db.Text
+  descriptionHi String?       @db.Text
+  venueEn       String
+  venueHi       String?
+  contactPerson String
+  contactPhone  String
+  eventDate     DateTime
+  featured      Boolean       @default(true)
+  active        Boolean       @default(true)
+  experts       EventExpert[]
+  createdAt     DateTime      @default(now())
+
+  @@index([active, eventDate])
+}
+
+model EventExpert {
+  eventId  Int
+  expertId Int
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expert   Expert @relation(fields: [expertId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, expertId])
+}
+
+model SavedKundli {
+  id           Int       @id @default(autoincrement())
+  customerId   Int?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  name         String
+  birthDate    String
+  birthTime    String
+  city         String
+  latitude     Float
+  longitude    Float
+  timezoneIana String
+  unknownTime  Boolean   @default(false)
+  lagnaSign    Int
+  rashiSign    Int
+  nakshatra    String
+  chartData    Json
+  createdAt    DateTime  @default(now())
 }

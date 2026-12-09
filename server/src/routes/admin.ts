@@ -196,6 +196,9 @@ adminRouter.patch('/consultations/:id', async (req, res, next) => {
 
 // Experts CRUD
 const expertSchema = z.object({
+  expertCode: z.string().trim().optional().nullable(),
+  email: z.string().trim().email().optional().nullable().or(z.literal('')),
+  password: z.string().min(6).optional().nullable().or(z.literal('')),
   nameEn: z.string().min(1),
   nameHi: z.string().optional().nullable(),
   specialityEn: z.string().optional().nullable(),
@@ -214,7 +217,11 @@ const expertSchema = z.object({
 
 adminRouter.get('/experts', async (_req, res, next) => {
   try {
-    const experts = await prisma.expert.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+    const raw = await prisma.expert.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+    const experts = raw.map(({ passwordHash, ...rest }) => ({
+      ...rest,
+      hasLogin: Boolean(passwordHash)
+    }));
     res.json({ experts });
   } catch (err) {
     next(err);
@@ -228,8 +235,20 @@ adminRouter.post('/experts', async (req, res, next) => {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid expert data' });
       return;
     }
-    const expert = await prisma.expert.create({ data: parsed.data });
-    res.status(201).json({ expert });
+    const { password, email, expertCode, ...rest } = parsed.data;
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+    const cleanCode = expertCode?.trim() ? expertCode.trim().toUpperCase() : `SAG-EXP-${Date.now().toString().slice(-4)}`;
+    const cleanEmail = email?.trim() ? email.trim().toLowerCase() : null;
+    const created = await prisma.expert.create({
+      data: {
+        ...rest,
+        expertCode: cleanCode,
+        email: cleanEmail,
+        ...(passwordHash ? { passwordHash } : {})
+      }
+    });
+    const { passwordHash: _ph, ...expert } = created;
+    res.status(201).json({ expert: { ...expert, hasLogin: Boolean(_ph) } });
   } catch (err) {
     next(err);
   }
@@ -242,8 +261,21 @@ adminRouter.put('/experts/:id', async (req, res, next) => {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid expert data' });
       return;
     }
-    const expert = await prisma.expert.update({ where: { id: Number(req.params.id) }, data: parsed.data });
-    res.json({ expert });
+    const { password, email, expertCode, ...rest } = parsed.data;
+    const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+    const cleanCode = expertCode?.trim() ? expertCode.trim().toUpperCase() : undefined;
+    const cleanEmail = email?.trim() ? email.trim().toLowerCase() : null;
+    const updated = await prisma.expert.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        ...rest,
+        ...(cleanCode ? { expertCode: cleanCode } : {}),
+        email: cleanEmail,
+        ...(passwordHash ? { passwordHash } : {})
+      }
+    });
+    const { passwordHash: _ph, ...expert } = updated;
+    res.json({ expert: { ...expert, hasLogin: Boolean(_ph) } });
   } catch (err) {
     next(err);
   }
@@ -915,4 +947,102 @@ adminRouter.post('/upload', (req, res, next) => {
     }
     res.json({ path: `/uploads/public/${req.file.filename}` });
   });
+});
+
+// Events CRUD (with multi-expert assignment)
+const eventSchema = z.object({
+  titleEn: z.string().min(1),
+  titleHi: z.string().optional().nullable(),
+  descriptionEn: z.string().optional().nullable(),
+  descriptionHi: z.string().optional().nullable(),
+  venueEn: z.string().min(1),
+  venueHi: z.string().optional().nullable(),
+  contactPerson: z.string().min(1),
+  contactPhone: z.string().min(6),
+  eventDate: z.string().min(4),
+  featured: z.boolean().default(true),
+  active: z.boolean().default(true),
+  expertIds: z.array(z.number().int().positive()).default([])
+});
+
+adminRouter.get('/events', async (_req, res, next) => {
+  try {
+    const events = await prisma.event.findMany({
+      include: {
+        experts: {
+          include: {
+            expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } }
+          }
+        }
+      },
+      orderBy: { eventDate: 'asc' }
+    });
+    res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/events', async (req, res, next) => {
+  try {
+    const parsed = eventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid event data' });
+      return;
+    }
+    const { expertIds, eventDate, ...rest } = parsed.data;
+    const event = await prisma.event.create({
+      data: {
+        ...rest,
+        eventDate: new Date(eventDate),
+        experts: {
+          create: expertIds.map((expertId) => ({ expertId }))
+        }
+      },
+      include: {
+        experts: { include: { expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } } } }
+      }
+    });
+    res.status(201).json({ event });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/events/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = eventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid event data' });
+      return;
+    }
+    const { expertIds, eventDate, ...rest } = parsed.data;
+    await prisma.eventExpert.deleteMany({ where: { eventId: id } });
+    const event = await prisma.event.update({
+      where: { id },
+      data: {
+        ...rest,
+        eventDate: new Date(eventDate),
+        experts: {
+          create: expertIds.map((expertId) => ({ expertId }))
+        }
+      },
+      include: {
+        experts: { include: { expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } } } }
+      }
+    });
+    res.json({ event });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/events/:id', async (req, res, next) => {
+  try {
+    await prisma.event.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
 });

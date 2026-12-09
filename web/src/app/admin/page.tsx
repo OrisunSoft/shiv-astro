@@ -6,6 +6,7 @@ import { adminFetch } from '@/lib/adminApi';
 import { AdminBookings, AdminDashboard, AdminMessages } from '@/components/admin/AdminDashboardAndBookings';
 import { AdminBooks, AdminExperts, AdminProducts } from '@/components/admin/AdminCatalogModules';
 import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, AdminUsers } from '@/components/admin/AdminContentAndSettings';
+import { AdminEvents } from '@/components/admin/AdminEvents';
 
 interface AdminUser {
   id: number;
@@ -18,6 +19,7 @@ type TabKey =
   | 'dashboard'
   | 'bookings'
   | 'experts'
+  | 'events'
   | 'books'
   | 'products'
   | 'orders'
@@ -32,6 +34,7 @@ const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = 
   dashboard: { en: 'Dashboard', hi: 'डैशबोर्ड' },
   bookings: { en: 'Bookings', hi: 'बुकिंग्स' },
   experts: { en: 'Experts', hi: 'विशेषज्ञ' },
+  events: { en: 'Events', hi: 'कार्यक्रम' },
   books: { en: 'Books', hi: 'पुस्तकें' },
   products: { en: 'Products', hi: 'उत्पाद (रत्न)' },
   orders: { en: 'Orders', hi: 'ऑर्डर', adminOnly: true },
@@ -194,6 +197,7 @@ export default function AdminPage() {
           {tab === 'dashboard' && <AdminDashboard lang={lang} onNavigate={(t) => setTab(t)} />}
           {tab === 'bookings' && <AdminBookings lang={lang} />}
           {tab === 'experts' && <AdminExperts lang={lang} />}
+          {tab === 'events' && <AdminEvents lang={lang} />}
           {tab === 'books' && <AdminBooks lang={lang} />}
           {tab === 'products' && <AdminProducts lang={lang} />}
           {tab === 'orders' && user.role === 'ADMIN' && <AdminOrders lang={lang} />}

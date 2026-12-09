@@ -9,6 +9,10 @@ import { SquareImageCropper } from './SquareImageCropper';
 
 interface ExpertItem {
   id?: number;
+  expertCode?: string;
+  email?: string;
+  password?: string;
+  hasLogin?: boolean;
   nameEn: string;
   nameHi: string;
   specialityEn: string;
@@ -26,6 +30,9 @@ interface ExpertItem {
 }
 
 const emptyExpert: ExpertItem = {
+  expertCode: '',
+  email: '',
+  password: '',
   nameEn: '',
   nameHi: '',
   specialityEn: '',
@@ -171,6 +178,35 @@ export function AdminExperts({ lang }: { lang: 'en' | 'hi' }) {
           <input placeholder="WhatsApp" value={form.whatsapp || ''} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} className="rounded-xl border border-gold/40 bg-ivory px-3 py-2 min-h-[42px]" />
           <input type="number" step="0.1" max={5} min={1} placeholder="Rating" value={form.rating} onChange={(e) => setForm({ ...form, rating: Number(e.target.value) })} className="rounded-xl border border-gold/40 bg-ivory px-3 py-2 min-h-[42px]" />
           <input type="number" placeholder="Sort" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} className="rounded-xl border border-gold/40 bg-ivory px-3 py-2 min-h-[42px]" />
+        </div>
+
+        {/* Expert Portal Login & ID Code */}
+        <div className="p-3.5 rounded-xl bg-sky-soft/50 border border-royal/20 space-y-2.5">
+          <p className="text-xs font-bold text-navy">
+            {lang === 'hi' ? 'विशेषज्ञ पोर्टल लॉगिन व आईडी कार्ड विवरण' : 'Expert Portal Login & ID Code'}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
+            <input
+              placeholder="ID Code (e.g. SAG-EXP-001)"
+              value={form.expertCode || ''}
+              onChange={(e) => setForm({ ...form, expertCode: e.target.value })}
+              className="rounded-xl border border-gold/40 bg-pearl px-3 py-2 font-mono text-xs"
+            />
+            <input
+              type="email"
+              placeholder="Login Email"
+              value={form.email || ''}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className="rounded-xl border border-gold/40 bg-pearl px-3 py-2 text-xs"
+            />
+            <input
+              type="password"
+              placeholder={form.id ? 'New Password (optional)' : 'Password (min 6 chars)'}
+              value={form.password || ''}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className="rounded-xl border border-gold/40 bg-pearl px-3 py-2 text-xs"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-xs">

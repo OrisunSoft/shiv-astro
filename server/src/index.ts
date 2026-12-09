@@ -8,6 +8,8 @@ import { env } from './lib/env.js';
 import { publicDir } from './middleware/upload.js';
 import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
+import { kundliRouter } from './routes/kundli.js';
+import { portalRouter } from './routes/portal.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -42,6 +44,8 @@ app.use(express.json({ limit: '5mb' }));
 app.use('/uploads/public', express.static(publicDir));
 
 app.use('/api', publicRouter);
+app.use('/api', kundliRouter);
+app.use('/api', portalRouter);
 app.use('/api/admin', adminRouter);
 
 // Serve Next.js frontend on the same domain when web/.next is built
