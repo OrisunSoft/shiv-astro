@@ -450,12 +450,24 @@ publicRouter.post('/orders', async (req, res, next) => {
       return;
     }
 
+    let orderCustomerId: number | null = null;
+    try {
+      const token = req.cookies?.shivastro_customer_token;
+      if (token) {
+        const decoded = jwt.verify(token, env.JWT_SECRET) as { customerId?: number; role?: string };
+        if (decoded?.role === 'CUSTOMER' && decoded.customerId) orderCustomerId = decoded.customerId;
+      }
+    } catch {
+      orderCustomerId = null;
+    }
+
     const amount = unitPrice * data.quantity;
     const order = await prisma.order.create({
       data: {
         type: data.type,
         bookId: data.type === 'BOOK' ? data.bookId : null,
         productId: data.type === 'PRODUCT' ? data.productId : null,
+        customerId: orderCustomerId,
         name: data.name,
         mobile: `+91${data.mobile}`,
         address: data.address || null,

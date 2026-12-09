@@ -26,6 +26,8 @@ interface AccountData {
     type: string;
     amount: string | number;
     status: string;
+    trackingNo?: string | null;
+    downloadToken?: string | null;
     createdAt: string;
     book: { titleEn: string; titleHi: string | null } | null;
     product: { nameEn: string; nameHi: string | null } | null;
@@ -179,14 +181,29 @@ export default function CustomerAccountPage() {
               ) : (
                 <div className="space-y-2.5">
                   {data.orders.map((o) => (
-                    <div key={o.id} className="p-3.5 rounded-xl bg-ivory border border-gold/25 flex items-center justify-between gap-2">
+                    <div key={o.id} className="p-3.5 rounded-xl bg-ivory border border-gold/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-navy">
                           #{o.id} • {o.book ? (isHi ? o.book.titleHi || o.book.titleEn : o.book.titleEn) : o.product ? (isHi ? o.product.nameHi || o.product.nameEn : o.product.nameEn) : o.type}
                         </p>
                         <p className="text-xs text-navy/70">₹{o.amount} • {new Date(o.createdAt).toLocaleDateString()}</p>
+                        {o.trackingNo && (
+                          <p className="text-xs text-royal font-medium mt-0.5">
+                            {isHi ? 'ट्रैकिंग नंबर:' : 'Tracking:'} {o.trackingNo}
+                          </p>
+                        )}
+                        {o.downloadToken && o.status === 'PAID' && (
+                          <a
+                            href={`${API_URL}/api/download/${o.downloadToken}`}
+                            className="inline-block text-xs font-semibold text-emerald underline mt-1"
+                          >
+                            {isHi ? 'पूर्ण पुस्तक PDF डाउनलोड करें →' : 'Download Full Book PDF →'}
+                          </a>
+                        )}
                       </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-pista text-emerald">{o.status}</span>
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-pista text-emerald self-start sm:self-center">
+                        {o.status}
+                      </span>
                     </div>
                   ))}
                 </div>

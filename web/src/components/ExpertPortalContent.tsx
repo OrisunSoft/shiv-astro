@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Calendar, MapPin, Phone, User, Printer, QrCode, BadgeCheck, MessageCircle } from 'lucide-react';
+import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { API_URL, assetUrl } from '@/lib/api';
 
 export interface ExpertMeResponse {
@@ -51,11 +51,24 @@ export interface ExpertMeResponse {
   };
 }
 
+function loadImg(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi'; onUnauthorized?: () => void }) {
   const isHi = lang === 'hi';
   const [data, setData] = useState<ExpertMeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [savedNoticeId, setSavedNoticeId] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string>('');
+  const [downloading, setDownloading] = useState(false);
 
   const load = async () => {
     try {
@@ -80,6 +93,8 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
 
   const updateEnquiry = async (id: number, status: string, notes: string) => {
     setSavingId(id);
+    setSaveError('');
+    setSavedNoticeId(null);
     try {
       const res = await fetch(`${API_URL}/api/expert/consultations/${id}`, {
         method: 'PATCH',
@@ -89,9 +104,125 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
       });
       if (res.ok) {
         await load();
+        setSavedNoticeId(id);
+        setTimeout(() => setSavedNoticeId((cur) => (cur === id ? null : cur)), 3000);
+      } else {
+        const errJson = await res.json().catch(() => ({}));
+        setSaveError(errJson.error || (isHi ? 'अपडेट विफल रहा' : 'Failed to save'));
       }
+    } catch {
+      setSaveError(isHi ? 'नेटवर्क त्रुटि' : 'Network error');
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const downloadIdCardOnly = async () => {
+    if (!data) return;
+    setDownloading(true);
+    try {
+      const { expert } = data;
+      const code = expert.expertCode || `SAG-EXP-${String(expert.id).padStart(3, '0')}`;
+      const logoPath = isHi ? '/assets/logo-hi.png' : '/assets/logo-en.png';
+      const photoPath = assetUrl(expert.photoUrl || '/images/expert-1.jpg');
+
+      const [logoImg, photoImg] = await Promise.all([loadImg(logoPath), loadImg(photoPath)]);
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Background ivory-gold gradient
+      const grad = ctx.createLinearGradient(0, 0, 1000, 640);
+      grad.addColorStop(0, '#FFFCF5');
+      grad.addColorStop(0.5, '#FFF8E4');
+      grad.addColorStop(1, '#F5EEDC');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1000, 640);
+
+      // Gold outer border & inner frame
+      ctx.strokeStyle = '#C9A24A';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, 972, 612);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(28, 28, 944, 584);
+
+      // Top Navy Header Band
+      ctx.fillStyle = '#1E1A5A';
+      ctx.fillRect(28, 28, 944, 104);
+
+      if (logoImg) {
+        const ratio = logoImg.width / logoImg.height;
+        const lh = 70;
+        const lw = lh * ratio;
+        ctx.fillStyle = '#FFFCF5';
+        ctx.fillRect(48, 42, lw + 20, 76);
+        ctx.drawImage(logoImg, 58, 45, lw, lh);
+      }
+
+      ctx.fillStyle = '#E9CF8A';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(isHi ? 'अधिकृत पहचान पत्र' : 'OFFICIAL IDENTITY CARD', 944, 72);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(`ID: ${code}`, 944, 104);
+
+      // Photo Frame (Left)
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(58, 168, 230, 270);
+      ctx.strokeStyle = '#C9A24A';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(58, 168, 230, 270);
+      if (photoImg) {
+        ctx.drawImage(photoImg, 64, 174, 218, 258);
+      }
+
+      // Details (Right)
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1E1A5A';
+      ctx.font = 'bold 36px sans-serif';
+      const displayName = isHi ? expert.nameHi || expert.nameEn : expert.nameEn;
+      ctx.fillText(displayName, 326, 210, 615);
+
+      ctx.fillStyle = '#1D5FA6';
+      ctx.font = 'bold 22px sans-serif';
+      const spec = isHi ? expert.specialityHi || expert.specialityEn || '' : expert.specialityEn || '';
+      ctx.fillText(spec.slice(0, 62), 326, 250, 615);
+
+      ctx.strokeStyle = '#E9CF8A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(326, 274);
+      ctx.lineTo(940, 274);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1E1A5A';
+      ctx.font = '22px sans-serif';
+      ctx.fillText(`${isHi ? 'अनुभव' : 'Experience'}: ${expert.experienceYears} ${isHi ? 'वर्ष' : 'Years'}`, 326, 320);
+      ctx.fillText(`${isHi ? 'भाषाएं' : 'Languages'}: ${expert.languages || 'Hindi, English'}`, 326, 360);
+      ctx.fillText(`${isHi ? 'संपर्क' : 'Contact'}: ${expert.whatsapp || '+91 9027120851'}`, 326, 400);
+      ctx.fillText(`${isHi ? 'ईमेल' : 'Email'}: ${expert.email || '-'}`, 326, 440);
+
+      // Bottom Footer Band
+      ctx.fillStyle = '#1E1A5A';
+      ctx.fillRect(28, 526, 944, 86);
+      ctx.fillStyle = '#E9CF8A';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Shiv Astro Group • The Astrologer Department Of Aryavart', 500, 564);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '17px sans-serif';
+      ctx.fillText('www.myshivastrogruop.in  |  Nagla Brahman, Amrauli Barauli Road, Aligarh - 202122 (UP)', 500, 594);
+
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${code}-ID-Card.png`;
+      a.click();
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -105,42 +236,73 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
 
   const { expert, events, consultations, paymentSettings } = data;
   const logoSrc = isHi ? '/assets/logo-hi.png' : '/assets/logo-en.png';
+  const expertCode = expert.expertCode || `SAG-EXP-${String(expert.id).padStart(3, '0')}`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+      {/* Expert Section Navigation Strip */}
+      <div className="flex flex-wrap items-center gap-2 bg-pearl border border-gold/35 rounded-2xl p-3 print:hidden">
+        <a href="#id-card" className="px-3.5 py-2 rounded-xl bg-navy text-pearl text-xs font-semibold">
+          {isHi ? 'मेरा आईडी कार्ड' : 'My ID Card'}
+        </a>
+        <a href="#events" className="px-3.5 py-2 rounded-xl bg-sky-soft text-royal text-xs font-semibold hover:bg-sky">
+          {isHi ? `आगामी कार्यक्रम (${events.length})` : `Upcoming Events (${events.length})`}
+        </a>
+        <a href="#enquiries" className="px-3.5 py-2 rounded-xl bg-pista text-pista-deep text-xs font-semibold hover:bg-pista/80">
+          {isHi ? `ग्राहक पूछताछ (${consultations.length})` : `Customer Enquiries (${consultations.length})`}
+        </a>
+        <a href="#scanner" className="px-3.5 py-2 rounded-xl bg-sand text-navy text-xs font-semibold hover:bg-gold/25">
+          {isHi ? 'भुगतान स्कैनर' : 'Payment Scanner'}
+        </a>
+      </div>
+
       {/* ID Card + Payment Scanner */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between print:hidden">
+        <div id="id-card" className="lg:col-span-7 space-y-3 scroll-mt-20">
+          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
             <h2 className="font-heading text-xl sm:text-2xl font-bold text-navy">
-              {isHi ? 'मेरा आधिकारिक पहचान पत्र (ID Card)' : 'Official Expert ID Card'}
+              {isHi ? 'आधिकारिक पहचान पत्र (ID Card)' : 'Official Expert ID Card'}
             </h2>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy text-white text-xs font-semibold"
-            >
-              <Printer className="w-4 h-4" />
-              {isHi ? 'प्रिंट करें' : 'Print ID Card'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={downloadIdCardOnly}
+                disabled={downloading}
+                className="gold-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold"
+              >
+                <Download className="w-4 h-4" />
+                {downloading ? (isHi ? 'बन रहा है...' : 'Saving...') : isHi ? 'आईडी कार्ड डाउनलोड' : 'Download ID Card'}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy text-white text-xs font-semibold"
+              >
+                <Printer className="w-4 h-4" />
+                {isHi ? 'प्रिंट' : 'Print Card'}
+              </button>
+            </div>
           </div>
 
-          <div className="bg-gradient-to-br from-[#FFFCF5] via-[#FFF9E8] to-[#F5EEDC] border-2 border-gold rounded-2xl p-5 sm:p-6 shadow-xl relative overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/40 pb-3 mb-4">
-              <Image src={logoSrc} alt="Shiv Astro Group" width={190} height={46} className="h-9 sm:h-11 w-auto object-contain" />
+          {/* Dedicated Printable ID Card (Only this prints!) */}
+          <div className="bg-gradient-to-br from-[#FFFCF5] via-[#FFF8E6] to-[#F5EEDC] border-2 border-gold rounded-2xl shadow-xl overflow-hidden min-h-[340px] flex flex-col justify-between">
+            {/* Top Navy Header */}
+            <div className="bg-navy px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-gold">
+              <div className="bg-ivory px-2.5 py-1 rounded-lg">
+                <Image src={logoSrc} alt="Shiv Astro Group" width={180} height={44} className="h-9 sm:h-10 w-auto object-contain" />
+              </div>
               <div className="text-right">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-navy text-pearl text-[11px] font-bold">
-                  <BadgeCheck className="w-3.5 h-3.5 text-gold-light" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gold-light uppercase tracking-wider">
+                  <BadgeCheck className="w-4 h-4 text-gold-light" />
                   {isHi ? 'अधिकृत पहचान पत्र' : 'OFFICIAL ID CARD'}
                 </span>
-                <p className="font-mono text-xs font-bold text-royal mt-1">
-                  ID: {expert.expertCode || `SAG-EXP-${String(expert.id).padStart(3, '0')}`}
-                </p>
+                <p className="font-mono text-sm font-bold text-pearl mt-0.5">ID: {expertCode}</p>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
-              <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-gold shrink-0 bg-white">
+            {/* Middle Body */}
+            <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-5 sm:gap-6 items-center sm:items-stretch flex-1">
+              <div className="relative w-32 h-36 sm:w-36 sm:h-40 rounded-2xl overflow-hidden border-2 border-gold shrink-0 bg-white shadow-sm">
                 <Image
                   src={assetUrl(expert.photoUrl || '/images/expert-1.jpg')}
                   alt={expert.nameEn}
@@ -148,14 +310,18 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
                   className="object-cover"
                 />
               </div>
-              <div className="flex-1 space-y-1.5 text-center sm:text-left">
-                <h3 className="font-heading text-2xl font-bold text-navy">
-                  {isHi ? expert.nameHi || expert.nameEn : expert.nameEn}
-                </h3>
-                <p className="text-xs sm:text-sm font-semibold text-royal">
-                  {isHi ? expert.specialityHi || expert.specialityEn : expert.specialityEn}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pt-2 text-xs text-navy/85">
+
+              <div className="flex-1 flex flex-col justify-between text-center sm:text-left space-y-2">
+                <div>
+                  <h3 className="font-heading text-2xl sm:text-3xl font-bold text-navy">
+                    {isHi ? expert.nameHi || expert.nameEn : expert.nameEn}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-semibold text-royal mt-0.5">
+                    {isHi ? expert.specialityHi || expert.specialityEn : expert.specialityEn}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-3 border-t border-gold/30 text-xs sm:text-sm text-navy/90">
                   <p>
                     <strong>{isHi ? 'अनुभव:' : 'Experience:'}</strong> {expert.experienceYears} {isHi ? 'वर्ष' : 'Years'}
                   </p>
@@ -165,36 +331,43 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
                   <p>
                     <strong>{isHi ? 'संपर्क:' : 'Contact:'}</strong> {expert.whatsapp || '+91 9027120851'}
                   </p>
-                  <p>
+                  <p className="truncate">
                     <strong>{isHi ? 'ईमेल:' : 'Email:'}</strong> {expert.email || '-'}
                   </p>
                 </div>
-                <p className="text-[11px] text-navy/65 pt-2 border-t border-gold/25">
-                  Shiv Astro Group • The Astrologer Department Of Aryavart • www.myshivastrogruop.in
-                </p>
               </div>
+            </div>
+
+            {/* Bottom Navy Footer */}
+            <div className="bg-navy/95 px-5 py-2.5 text-center border-t border-gold/50">
+              <p className="text-xs font-semibold text-gold-light">
+                Shiv Astro Group • The Astrologer Department Of Aryavart
+              </p>
+              <p className="text-[11px] text-pearl/85">
+                www.myshivastrogruop.in • Nagla Brahman, Aligarh - 202122 (UP)
+              </p>
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-pearl border border-gold/40 rounded-2xl p-5 text-center space-y-3 print:hidden">
+        <div id="scanner" className="lg:col-span-5 bg-pearl border border-gold/40 rounded-2xl p-6 text-center space-y-3 print:hidden scroll-mt-20">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-royal">
             <QrCode className="w-4 h-4" />
             {isHi ? 'आधिकारिक भुगतान स्कैनर (Admin)' : 'Official Payment Scanner'}
           </div>
           {paymentSettings?.upi_qr_url && (
-            <div className="relative w-44 h-44 mx-auto rounded-xl overflow-hidden border border-gold/35 bg-white p-2">
+            <div className="relative w-52 h-52 mx-auto rounded-xl overflow-hidden border border-gold/35 bg-white p-2">
               <Image src={assetUrl(paymentSettings.upi_qr_url)} alt="UPI QR" fill className="object-contain" />
             </div>
           )}
-          <p className="font-mono text-xs font-semibold text-navy bg-ivory border border-gold/30 rounded-xl py-2 px-3">
+          <p className="font-mono text-xs font-semibold text-navy bg-ivory border border-gold/30 rounded-xl py-2.5 px-3">
             UPI ID: {paymentSettings?.upi_id || 'shivastro@upi'}
           </p>
         </div>
       </div>
 
       {/* Upcoming Assigned Events */}
-      <section className="space-y-4 print:hidden">
+      <section id="events" className="space-y-4 print:hidden scroll-mt-20">
         <h2 className="font-heading text-2xl font-bold text-navy">
           {isHi ? 'आपके आगामी कार्यक्रम (Upcoming Events)' : 'Your Assigned Upcoming Events'}
         </h2>
@@ -246,10 +419,13 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
       </section>
 
       {/* Customer Astrology Enquiries */}
-      <section className="space-y-4 print:hidden">
-        <h2 className="font-heading text-2xl font-bold text-navy">
-          {isHi ? 'ग्राहक ज्योतिष पूछताछ (Enquiries)' : 'Customer Astrology Enquiries'}
-        </h2>
+      <section id="enquiries" className="space-y-4 print:hidden scroll-mt-20">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-2xl font-bold text-navy">
+            {isHi ? 'ग्राहक ज्योतिष पूछताछ (Enquiries)' : 'Customer Astrology Enquiries'}
+          </h2>
+          {saveError && <span className="text-xs text-ruby font-semibold">{saveError}</span>}
+        </div>
         <div className="space-y-3">
           {consultations.length === 0 ? (
             <p className="text-sm text-navy/70 bg-pearl border border-gold/30 rounded-2xl p-5">
@@ -257,7 +433,14 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
             </p>
           ) : (
             consultations.map((c) => (
-              <EnquiryRow key={c.id} item={c} isHi={isHi} saving={savingId === c.id} onSave={updateEnquiry} />
+              <EnquiryRow
+                key={c.id}
+                item={c}
+                isHi={isHi}
+                saving={savingId === c.id}
+                saved={savedNoticeId === c.id}
+                onSave={updateEnquiry}
+              />
             ))
           )}
         </div>
@@ -270,11 +453,13 @@ function EnquiryRow({
   item,
   isHi,
   saving,
+  saved,
   onSave
 }: {
   item: ExpertMeResponse['consultations'][number];
   isHi: boolean;
   saving: boolean;
+  saved: boolean;
   onSave: (id: number, status: string, notes: string) => Promise<void>;
 }) {
   const [status, setStatus] = useState(item.status);
@@ -289,6 +474,12 @@ function EnquiryRow({
           </span>
           <span className="text-xs text-navy/70">{item.place}</span>
           <span className="text-xs font-mono text-royal">{item.mobile}</span>
+          {saved && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald/15 text-emerald text-[11px] font-bold">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {isHi ? 'सहेजा गया!' : 'Saved!'}
+            </span>
+          )}
         </div>
         <p className="text-xs text-navy/75">
           {isHi ? 'जन्म:' : 'Birth:'} {item.birthDate.slice(0, 10)} {item.birthTime || ''}
@@ -296,7 +487,7 @@ function EnquiryRow({
         {item.question && <p className="text-xs text-navy bg-ivory p-2.5 rounded-xl border border-gold/20">{item.question}</p>}
       </div>
 
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:w-[440px]">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:w-[460px]">
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as typeof item.status)}
@@ -321,7 +512,7 @@ function EnquiryRow({
           onClick={() => onSave(item.id, status, notes)}
           className="gold-btn px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
         >
-          {saving ? '...' : isHi ? 'सहेजें' : 'Save'}
+          {saving ? (isHi ? 'सहेज रहे...' : 'Saving...') : isHi ? 'सहेजें' : 'Save'}
         </button>
         <a
           href={`https://wa.me/${item.mobile.replace(/\D/g, '')}`}

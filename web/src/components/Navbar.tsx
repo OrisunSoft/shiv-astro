@@ -52,9 +52,12 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   };
 
   const handleExpertLogout = async () => {
-    await fetch(`${API_URL}/api/expert/logout`, { method: 'POST', credentials: 'include' });
+    await Promise.all([
+      fetch(`${API_URL}/api/expert/logout`, { method: 'POST', credentials: 'include' }),
+      fetch(`${API_URL}/api/admin/logout`, { method: 'POST', credentials: 'include' })
+    ]);
     setOpen(false);
-    router.push('/admin');
+    router.push('/');
   };
 
   const showCustomerPortalNav = customerLoggedIn || isCustomerPortalPath;
@@ -77,7 +80,10 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   ];
 
   const expertPortalLinks = [
-    { href: '/expert/dashboard', label: isHi ? 'विशेषज्ञ पोर्टल व आईडी कार्ड' : 'Expert Portal & ID Card' }
+    { href: '/expert/dashboard#id-card', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
+    { href: '/expert/dashboard#events', label: isHi ? 'आगामी कार्यक्रम' : 'Upcoming Events' },
+    { href: '/expert/dashboard#enquiries', label: isHi ? 'ग्राहक पूछताछ' : 'Customers' },
+    { href: '/expert/dashboard#scanner', label: isHi ? 'भुगतान स्कैनर' : 'Payment QR' }
   ];
 
   const activeLinks = isExpertPortal

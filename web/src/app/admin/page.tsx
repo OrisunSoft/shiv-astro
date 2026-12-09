@@ -80,8 +80,12 @@ export default function AdminPage() {
   };
 
   const handleLogout = async () => {
+    const wasExpert = user?.role === 'EXPERT';
     await adminFetch('/api/admin/logout', { method: 'POST' });
     setUser(null);
+    if (wasExpert) {
+      window.location.href = '/';
+    }
   };
 
   if (checking) {
@@ -154,6 +158,12 @@ export default function AdminPage() {
                 {user.expertCode}
               </span>
             )}
+            <nav className="hidden md:flex items-center gap-3 ml-4 text-xs font-semibold text-navy/80">
+              <a href="#id-card" className="hover:text-royal">{lang === 'hi' ? 'आईडी कार्ड' : 'ID Card'}</a>
+              <a href="#events" className="hover:text-royal">{lang === 'hi' ? 'आगामी कार्यक्रम' : 'Upcoming Events'}</a>
+              <a href="#enquiries" className="hover:text-royal">{lang === 'hi' ? 'ग्राहक पूछताछ' : 'Customers'}</a>
+              <a href="#scanner" className="hover:text-royal">{lang === 'hi' ? 'भुगतान स्कैनर' : 'Payment QR'}</a>
+            </nav>
           </div>
           <div className="flex items-center gap-3">
             <div className="inline-flex rounded-full border border-gold/40 p-0.5 text-xs">

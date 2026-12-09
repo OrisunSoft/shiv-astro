@@ -117,15 +117,20 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
       return;
     }
 
+    const cleanMob = customer.mobile.replace(/\D/g, '').slice(-10);
+    const mobileVariants = Array.from(
+      new Set([customer.mobile, cleanMob, `+91${cleanMob}`, `91${cleanMob}`])
+    );
+
     const [consultations, orders, kundlis, settingsRows] = await Promise.all([
       prisma.consultation.findMany({
-        where: { OR: [{ customerId: customer.id }, { mobile: customer.mobile }] },
+        where: { OR: [{ customerId: customer.id }, { mobile: { in: mobileVariants } }] },
         include: { expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } } },
         orderBy: { createdAt: 'desc' },
         take: 30
       }),
       prisma.order.findMany({
-        where: { OR: [{ customerId: customer.id }, { mobile: customer.mobile }] },
+        where: { OR: [{ customerId: customer.id }, { mobile: { in: mobileVariants } }] },
         include: {
           book: { select: { id: true, titleEn: true, titleHi: true, slug: true } },
           product: { select: { id: true, nameEn: true, nameHi: true, slug: true } }

@@ -207,14 +207,14 @@ export function ShopClient({ products, locale }: { products: Product[]; locale: 
           </div>
         )}
 
-        {/* Product Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+        {/* Product Grid (2 cards per row) */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-5">
           {filtered.map((p) => {
             const firstImg = Array.isArray(p.images) && p.images[0] ? p.images[0] : null;
             return (
-              <div key={p.id} className="gold-card p-4 flex flex-col justify-between group">
+              <div key={p.id} className="gold-card p-2.5 sm:p-4 flex flex-col justify-between group">
                 <div>
-                  <Link href={`/shop/${p.slug}`} className="block relative aspect-square rounded-xl overflow-hidden bg-sky-soft mb-3 border border-royal/10">
+                  <Link href={`/shop/${p.slug}`} className="block relative aspect-square rounded-xl overflow-hidden bg-sky-soft mb-2.5 sm:mb-3 border border-royal/10">
                     <Image
                       src={assetUrl(firstImg)}
                       alt={pickLang(locale, p.nameEn, p.nameHi)}
@@ -222,23 +222,23 @@ export function ShopClient({ products, locale }: { products: Product[]; locale: 
                       className="object-cover group-hover:scale-[1.02] transition-transform duration-300"
                     />
                     {p.certified && (
-                      <span className="absolute top-2.5 left-2.5 bg-emerald text-pearl text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1 shadow-sm">
-                        <ShieldCheck className="w-3.5 h-3.5" /> {t('certified')}
+                      <span className="absolute top-2 left-2 bg-emerald text-pearl text-[10px] sm:text-xs px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full inline-flex items-center gap-1 shadow-sm">
+                        <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {t('certified')}
                       </span>
                     )}
                   </Link>
-                  <h2 className="font-bold text-navy text-base line-clamp-2">{pickLang(locale, p.nameEn, p.nameHi)}</h2>
-                  <p className="text-xs text-royal font-medium mt-1">
+                  <h2 className="font-bold text-navy text-xs sm:text-base line-clamp-2">{pickLang(locale, p.nameEn, p.nameHi)}</h2>
+                  <p className="text-[11px] sm:text-xs text-royal font-medium mt-1 line-clamp-1">
                     {p.planet ? `${t('planet')}: ${p.planet}` : ''}
                     {p.rashi ? ` • ${t('rashi')}: ${p.rashi}` : ''}
                     {p.carat ? ` • ${p.carat} ${t('carat')}` : ''}
                   </p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-royal/10 flex items-center justify-between gap-2">
-                  <p className="text-lg font-bold text-navy">₹{Number(p.price).toLocaleString('en-IN')}</p>
+                <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-royal/10 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm sm:text-lg font-bold text-navy">₹{Number(p.price).toLocaleString('en-IN')}</p>
                   <Link
                     href={`/shop/${p.slug}`}
-                    className="gold-btn px-4 py-2 rounded-full text-xs min-h-[38px] inline-flex items-center"
+                    className="gold-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs min-h-[34px] sm:min-h-[38px] inline-flex items-center"
                   >
                     {t('enquireBuy')}
                   </Link>
