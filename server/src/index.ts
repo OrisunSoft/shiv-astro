@@ -2,15 +2,19 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import path from 'path';
+import fs from 'fs';
 import { env } from './lib/env.js';
 import { publicDir } from './middleware/upload.js';
 import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(
   helmet({
+    contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' }
   })
 );
@@ -37,12 +41,34 @@ app.use(express.json({ limit: '5mb' }));
 // Only public uploads are served statically; private PDFs live outside publicDir
 app.use('/uploads/public', express.static(publicDir));
 
-app.get('/', (_req, res) => {
-  res.json({ ok: true, service: 'shivastro-api', message: 'ShivAstro Express API is running' });
-});
-
 app.use('/api', publicRouter);
 app.use('/api/admin', adminRouter);
+
+// Serve Next.js frontend on the same domain when ../web/.next is built
+const webDir = path.resolve(process.cwd(), '../web');
+const nextBuildDir = path.join(webDir, '.next');
+
+if (fs.existsSync(nextBuildDir)) {
+  const nextModulePath = path.join(webDir, 'node_modules', 'next');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const next = require(nextModulePath);
+  const nextApp = next({ dev: false, dir: webDir });
+  const handle = nextApp.getRequestHandler();
+  const readyPromise = nextApp.prepare();
+
+  app.all('*', async (req, res, nextFn) => {
+    try {
+      await readyPromise;
+      return handle(req, res);
+    } catch (err) {
+      return nextFn(err);
+    }
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'shivastro-api', message: 'ShivAstro Express API is running' });
+  });
+}
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   const message = err instanceof Error ? err.message : 'Internal server error';
@@ -51,5 +77,5 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 });
 
 app.listen(env.PORT, () => {
-  console.log(`ShivAstro API listening on http://localhost:${env.PORT}`);
+  console.log(`ShivAstro Unified Server listening on http://localhost:${env.PORT}`);
 });

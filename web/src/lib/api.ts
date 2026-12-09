@@ -1,11 +1,24 @@
 const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-export const API_URL =
-  typeof window !== 'undefined' &&
-  (!ENV_API_URL || ENV_API_URL.includes('localhost')) &&
-  window.location.hostname !== 'localhost' &&
-  window.location.hostname !== '127.0.0.1'
-    ? `${window.location.protocol}//${window.location.hostname}:4000`
-    : ENV_API_URL;
+const LOCAL_PORT = process.env.PORT || '4000';
+
+export const API_URL = (() => {
+  // Server-side (SSR) inside unified Hostinger server or local dev
+  if (typeof window === 'undefined') {
+    if (ENV_API_URL.includes('hostingersite.com') || process.env.NODE_ENV === 'production') {
+      return `http://127.0.0.1:${LOCAL_PORT}`;
+    }
+    return ENV_API_URL;
+  }
+
+  // Client-side (Browser)
+  if (window.location.port === '' || window.location.port === '4000' || window.location.hostname.includes('hostingersite.com')) {
+    return ''; // Same-origin relative /api/...
+  }
+  if (ENV_API_URL.includes('localhost') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    return `${window.location.protocol}//${window.location.hostname}:4000`;
+  }
+  return ENV_API_URL;
+})();
 
 export function assetUrl(path?: string | null): string {
   if (!path) return '/assets/logo-en.png';
@@ -28,7 +41,7 @@ export function pickLang(
 export async function fetchApi<T>(endpoint: string, init?: RequestInit): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 900);
+    const timer = setTimeout(() => controller.abort(), 1500);
     const res = await fetch(`${API_URL}${endpoint}`, {
       ...init,
       signal: controller.signal,
