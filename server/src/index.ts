@@ -50,9 +50,10 @@ const candidateWebDirs = [
   path.resolve(process.cwd(), '../web'),
   path.resolve(process.cwd(), 'web')
 ];
-const webDir = candidateWebDirs.find((d) => fs.existsSync(path.join(d, '.next'))) || candidateWebDirs[0];
+const webDir = candidateWebDirs.find((d) => fs.existsSync(path.join(d, '.next', 'BUILD_ID'))) || candidateWebDirs[0];
 const nextBuildDir = path.join(webDir, '.next');
-const webMounted = fs.existsSync(nextBuildDir);
+const isTsDev = __filename.endsWith('.ts');
+const webMounted = !isTsDev && process.env.DISABLE_UNIFIED_WEB !== 'true' && fs.existsSync(path.join(nextBuildDir, 'BUILD_ID'));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'shivastro-api', webMounted, webDirExists: fs.existsSync(webDir) });
