@@ -59,6 +59,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 if (webMounted) {
+  process.env.UNIFIED_SERVER = 'true';
   const nextModulePath = path.join(webDir, 'node_modules', 'next');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const next = require(nextModulePath);

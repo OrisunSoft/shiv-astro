@@ -2,9 +2,9 @@ const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const LOCAL_PORT = process.env.PORT || '4000';
 
 export const API_URL = (() => {
-  // Server-side (SSR) inside unified Hostinger server or local dev
+  // Server-side (SSR)
   if (typeof window === 'undefined') {
-    if (ENV_API_URL.includes('hostingersite.com') || process.env.NODE_ENV === 'production') {
+    if (process.env.UNIFIED_SERVER === 'true') {
       return `http://127.0.0.1:${LOCAL_PORT}`;
     }
     return ENV_API_URL;
@@ -24,12 +24,11 @@ export function assetUrl(path?: string | null): string {
   if (!path) return '/assets/logo-en.png';
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
   if (path.startsWith('/uploads/')) {
-    // Never leak 127.0.0.1 into SSR HTML; in production/unified server use relative /uploads/...
     if (typeof window === 'undefined') {
-      if (ENV_API_URL.includes('hostingersite.com') || process.env.NODE_ENV === 'production') {
+      if (process.env.UNIFIED_SERVER === 'true') {
         return path;
       }
-      return ENV_API_URL + path;
+      return `${ENV_API_URL}${path}`;
     }
     return `${API_URL}${path}`;
   }
