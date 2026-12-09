@@ -44,11 +44,21 @@ app.use('/uploads/public', express.static(publicDir));
 app.use('/api', publicRouter);
 app.use('/api/admin', adminRouter);
 
-// Serve Next.js frontend on the same domain when ../web/.next is built
-const webDir = path.resolve(process.cwd(), '../web');
+// Serve Next.js frontend on the same domain when web/.next is built
+const candidateWebDirs = [
+  path.resolve(__dirname, '../../web'),
+  path.resolve(process.cwd(), '../web'),
+  path.resolve(process.cwd(), 'web')
+];
+const webDir = candidateWebDirs.find((d) => fs.existsSync(path.join(d, '.next'))) || candidateWebDirs[0];
 const nextBuildDir = path.join(webDir, '.next');
+const webMounted = fs.existsSync(nextBuildDir);
 
-if (fs.existsSync(nextBuildDir)) {
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'shivastro-api', webMounted, webDirExists: fs.existsSync(webDir) });
+});
+
+if (webMounted) {
   const nextModulePath = path.join(webDir, 'node_modules', 'next');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const next = require(nextModulePath);
