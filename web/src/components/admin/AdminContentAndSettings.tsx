@@ -656,6 +656,9 @@ export function AdminUsers() {
     Array<{ id: number; nameEn: string; expertCode?: string | null; email?: string | null; hasLogin?: boolean; active: boolean }>
   >([]);
   const [custQuery, setCustQuery] = useState('');
+  const [resetTarget, setResetTarget] = useState<{ kind: 'customers' | 'experts' | 'users'; id: number; label: string } | null>(null);
+  const [resetPwd, setResetPwd] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -688,8 +691,46 @@ export function AdminUsers() {
     load();
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetMsg('');
+    await adminFetch(`/api/admin/${resetTarget.kind}/${resetTarget.id}/password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password: resetPwd })
+    });
+    setResetMsg(`Password updated for ${resetTarget.label}: ${resetPwd}`);
+    setResetPwd('');
+    setResetTarget(null);
+    load();
+  };
+
   return (
     <div className="space-y-5">
+      {resetMsg && (
+        <div className="p-3 rounded-xl bg-pista text-emerald text-xs font-semibold border border-emerald/30 flex items-center justify-between">
+          <span>{resetMsg}</span>
+          <button type="button" onClick={() => setResetMsg('')} className="underline ml-3">Dismiss</button>
+        </div>
+      )}
+
+      {resetTarget && (
+        <form onSubmit={handleResetPassword} className="gold-card p-4 flex flex-wrap items-center gap-3 bg-sky-soft/40">
+          <span className="text-xs font-bold text-navy">Set Password for {resetTarget.label}:</span>
+          <input
+            type="text"
+            required
+            minLength={6}
+            value={resetPwd}
+            onChange={(e) => setResetPwd(e.target.value)}
+            placeholder="New password (min 6 chars)"
+            className="rounded-xl border border-gold/40 bg-pearl px-3 py-2 text-xs min-w-[200px]"
+          />
+          <button type="submit" className="gold-btn px-4 py-2 rounded-full text-xs font-semibold">Save Password</button>
+          <button type="button" onClick={() => { setResetTarget(null); setResetPwd(''); }} className="text-xs text-ruby font-semibold">Cancel</button>
+        </form>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -759,7 +800,14 @@ export function AdminUsers() {
                       <td className="py-2.5 pr-3 text-xs text-navy/65">
                         {new Date(c.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-2.5 text-right space-x-1">
+                        <button
+                          type="button"
+                          onClick={() => { setResetTarget({ kind: 'customers', id: c.id, label: c.email }); setResetPwd(''); }}
+                          className="px-2.5 py-1 rounded-lg bg-sky-soft text-royal text-xs font-semibold"
+                        >
+                          Set Password
+                        </button>
                         <button
                           type="button"
                           onClick={async () => {
@@ -767,7 +815,7 @@ export function AdminUsers() {
                             await adminFetch(`/api/admin/customers/${c.id}`, { method: 'DELETE' });
                             load();
                           }}
-                          className="p-1.5 text-ruby hover:bg-ruby/10 rounded-lg"
+                          className="p-1.5 text-ruby hover:bg-ruby/10 rounded-lg align-middle"
                           title="Delete Customer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -792,7 +840,8 @@ export function AdminUsers() {
                   <th className="py-2 pr-3">ID Code</th>
                   <th className="py-2 pr-3">Expert Name</th>
                   <th className="py-2 pr-3">Login Email</th>
-                  <th className="py-2">Login Status</th>
+                  <th className="py-2 pr-3">Login Status</th>
+                  <th className="py-2 text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -801,7 +850,7 @@ export function AdminUsers() {
                     <td className="py-2.5 pr-3 font-mono font-semibold text-royal">{ex.expertCode || '-'}</td>
                     <td className="py-2.5 pr-3 font-semibold text-navy">{ex.nameEn}</td>
                     <td className="py-2.5 pr-3">{ex.email || <span className="text-navy/45">Not set</span>}</td>
-                    <td className="py-2.5">
+                    <td className="py-2.5 pr-3">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                           ex.hasLogin ? 'bg-pista text-emerald' : 'bg-sand text-navy/70'
@@ -809,6 +858,15 @@ export function AdminUsers() {
                       >
                         {ex.hasLogin ? 'Active Login' : 'No Password Set'}
                       </span>
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => { setResetTarget({ kind: 'experts', id: ex.id, label: ex.expertCode || ex.nameEn }); setResetPwd(''); }}
+                        className="px-2.5 py-1 rounded-lg bg-sky-soft text-royal text-xs font-semibold"
+                      >
+                        Set Password
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -840,16 +898,25 @@ export function AdminUsers() {
                   <p className="font-semibold">{u.name} ({u.role})</p>
                   <p className="text-xs text-navy/70">{u.email}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await adminFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
-                    load();
-                  }}
-                  className="p-2 text-ruby min-w-[40px] min-h-[40px] flex items-center justify-center"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setResetTarget({ kind: 'users', id: u.id, label: u.email }); setResetPwd(''); }}
+                    className="px-2.5 py-1 rounded-lg bg-sky-soft text-royal text-xs font-semibold"
+                  >
+                    Set Password
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await adminFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+                      load();
+                    }}
+                    className="p-2 text-ruby min-w-[40px] min-h-[40px] flex items-center justify-center"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

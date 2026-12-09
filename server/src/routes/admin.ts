@@ -914,6 +914,54 @@ adminRouter.delete('/customers/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
+adminRouter.patch('/customers/:id/password', requireAdmin, async (req, res, next) => {
+  try {
+    const schema = z.object({ password: z.string().min(6) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    await prisma.customer.update({ where: { id: Number(req.params.id) }, data: { passwordHash } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/experts/:id/password', requireAdmin, async (req, res, next) => {
+  try {
+    const schema = z.object({ password: z.string().min(6) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    await prisma.expert.update({ where: { id: Number(req.params.id) }, data: { passwordHash } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/users/:id/password', requireAdmin, async (req, res, next) => {
+  try {
+    const schema = z.object({ password: z.string().min(6) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    await prisma.adminUser.update({ where: { id: Number(req.params.id) }, data: { passwordHash } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/users', requireAdmin, async (_req, res, next) => {
   try {
     const users = await prisma.adminUser.findMany({

@@ -10,6 +10,7 @@ import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
 import { kundliRouter } from './routes/kundli.js';
 import { portalRouter } from './routes/portal.js';
+import { bootstrapPortalData } from './lib/bootstrap.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -94,4 +95,5 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 
 app.listen(env.PORT, () => {
   console.log(`ShivAstro Unified Server listening on http://localhost:${env.PORT}`);
+  void bootstrapPortalData();
 });
