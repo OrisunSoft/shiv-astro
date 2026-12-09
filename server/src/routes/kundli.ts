@@ -21,15 +21,26 @@ const kundliSchema = z.object({
   save: z.boolean().optional().default(false)
 });
 
-function getCustomerIdFromCookie(req: Request): number | null {
+function isAuthenticated(req: Request): { authenticated: boolean; customerId: number | null } {
   try {
-    const token = req.cookies?.shivastro_customer_token;
-    if (!token) return null;
-    const decoded = jwt.verify(token, env.JWT_SECRET) as { customerId?: number; role?: string };
-    return decoded?.role === 'CUSTOMER' && decoded.customerId ? decoded.customerId : null;
+    const custToken = req.cookies?.shivastro_customer_token;
+    if (custToken) {
+      const decoded = jwt.verify(custToken, env.JWT_SECRET) as { customerId?: number; role?: string };
+      if (decoded?.role === 'CUSTOMER' && decoded.customerId) {
+        return { authenticated: true, customerId: decoded.customerId };
+      }
+    }
+    const staffToken = req.cookies?.shivastro_token;
+    if (staffToken) {
+      const decoded = jwt.verify(staffToken, env.JWT_SECRET) as { role?: string };
+      if (decoded?.role === 'ADMIN' || decoded?.role === 'EDITOR' || decoded?.role === 'EXPERT') {
+        return { authenticated: true, customerId: null };
+      }
+    }
   } catch {
-    return null;
+    return { authenticated: false, customerId: null };
   }
+  return { authenticated: false, customerId: null };
 }
 
 kundliRouter.get('/cities', (req: Request, res: Response) => {
@@ -38,6 +49,11 @@ kundliRouter.get('/cities', (req: Request, res: Response) => {
 });
 
 kundliRouter.post('/kundli', async (req: Request, res: Response) => {
+  const auth = isAuthenticated(req);
+  if (!auth.authenticated) {
+    res.status(401).json({ error: 'Please login to generate a Kundli' });
+    return;
+  }
   const parsed = kundliSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid Kundli input', details: parsed.error.flatten() });
@@ -48,7 +64,7 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
     const chart = await calculateKundli(parsed.data);
     const reading = await generateKundliReading(chart, parsed.data.language);
 
-    const customerId = getCustomerIdFromCookie(req);
+    const customerId = auth.customerId;
     let savedId: number | null = null;
     if (parsed.data.save || customerId) {
       const saved = await prisma.savedKundli.create({
@@ -79,6 +95,10 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
 });
 
 kundliRouter.post('/kundli/reading', async (req: Request, res: Response) => {
+  if (!isAuthenticated(req).authenticated) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
   const { chart, language } = req.body as { chart?: unknown; language?: 'en' | 'hi' };
   if (!chart || typeof chart !== 'object') {
     res.status(400).json({ error: 'Computed chart JSON required' });

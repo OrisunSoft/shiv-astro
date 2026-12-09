@@ -3,16 +3,13 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Star, ArrowRight, Calendar, MapPin, Phone, User, Sparkles } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { assetUrl, fetchApi, getSettingText, pickLang, PublicSettingsMap } from '@/lib/api';
-import { BlogPost, EventItem, Expert, Testimonial } from '@/lib/types';
+import { BlogPost, EventItem, Testimonial } from '@/lib/types';
 import {
   FALLBACK_BLOG,
-  FALLBACK_EXPERTS,
   FALLBACK_TESTIMONIALS
 } from '@/lib/fallbackData';
 import { HeroSection } from '@/components/HeroSection';
-import { RashiStrip } from '@/components/RashiStrip';
 import { Heading } from '@/components/Heading';
-import { MotionReveal } from '@/components/MotionReveal';
 import { AcharyaBannerSection, ServicesSection } from '@/components/ServicesAndBanner';
 
 export const dynamic = 'force-dynamic';
@@ -23,16 +20,14 @@ export default async function HomePage({ params: { locale } }: { params: { local
   const t = await getTranslations({ locale, namespace: 'home' });
   const tFloat = await getTranslations({ locale, namespace: 'floating' });
 
-  const [settingsRes, expertsRes, eventsRes, testimonialsRes, blogRes] = await Promise.all([
+  const [settingsRes, eventsRes, testimonialsRes, blogRes] = await Promise.all([
     fetchApi<{ settings: PublicSettingsMap }>('/api/settings/public'),
-    fetchApi<{ experts: Expert[] }>('/api/experts?featured=true'),
     fetchApi<{ events: EventItem[] }>('/api/events?featured=true'),
     fetchApi<{ testimonials: Testimonial[] }>('/api/testimonials?featured=true'),
     fetchApi<{ posts: BlogPost[] }>('/api/blog?limit=3')
   ]);
 
   const settings = settingsRes?.settings ?? {};
-  const experts = (expertsRes?.experts?.length ? expertsRes.experts : FALLBACK_EXPERTS).slice(0, 3);
   const events = (eventsRes?.events ?? []).slice(0, 4);
   const testimonials = (testimonialsRes?.testimonials?.length ? testimonialsRes.testimonials : FALLBACK_TESTIMONIALS).slice(0, 4);
   const posts = (blogRes?.posts?.length ? blogRes.posts : FALLBACK_BLOG).slice(0, 3);
@@ -99,62 +94,7 @@ export default async function HomePage({ params: { locale } }: { params: { local
         </div>
       </section>
 
-      {/* 3. Our Experts */}
-      <MotionReveal>
-      <section className="py-9 sm:py-11 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <Heading as="h2" locale={locale} className="text-3xl sm:text-4xl font-semibold">
-              {t('expertsTitle')}
-            </Heading>
-            <p className="mt-2 text-navy/75">{t('expertsSubtitle')}</p>
-          </div>
-          <Link href="/talk-to-expert" className="text-royal font-semibold inline-flex items-center gap-1 hover:underline">
-            {t('viewAllExperts')} <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {experts.map((ex) => (
-            <div key={ex.id} className="gold-card p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-4">
-                  <Image
-                    src={assetUrl(ex.photoUrl)}
-                    alt={pickLang(locale, ex.nameEn, ex.nameHi)}
-                    width={80}
-                    height={80}
-                    className="w-20 h-20 rounded-full object-cover border-2 border-gold/50 shrink-0"
-                  />
-                  <div>
-                    <h3 className="text-lg font-semibold text-navy">{pickLang(locale, ex.nameEn, ex.nameHi)}</h3>
-                    <p className="text-sm text-royal font-medium">{pickLang(locale, ex.specialityEn, ex.specialityHi)}</p>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-navy/75">
-                      <span>{ex.experienceYears} {t('yearsExp')}</span>
-                      <span className="inline-flex items-center gap-1 text-gold font-semibold">
-                        <Star className="w-3.5 h-3.5 fill-gold text-gold" /> {ex.rating}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-4 text-sm text-navy/80 line-clamp-2">{pickLang(locale, ex.bioEn, ex.bioHi)}</p>
-              </div>
-              <Link
-                href={`/talk-to-expert?expert=${ex.id}`}
-                className="gold-btn mt-5 w-full py-2.5 rounded-full text-center text-sm min-h-[44px] flex items-center justify-center"
-              >
-                {t('bookNow')}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
-      </MotionReveal>
-
-      {/* 4. Rashi Strip */}
-      <RashiStrip locale={locale} />
-
-      {/* 4B. Our Services (हमारी सेवाएँ) */}
+      {/* 3. Our Services (हमारी सेवाएँ) */}
       <ServicesSection locale={locale} />
 
       {/* 5. Janam Kundli & Upcoming Events */}
@@ -177,17 +117,17 @@ export default async function HomePage({ params: { locale } }: { params: { local
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
-              href="/kundli"
+              href="/login"
               className="gold-btn px-6 py-3 rounded-full text-sm font-semibold inline-flex items-center gap-2 min-h-[46px]"
             >
-              {isHi ? 'कुंडली अभी बनाएं' : 'Generate Kundli Now'}
+              {isHi ? 'लॉगिन करें व कुंडली बनाएं' : 'Login to Generate Kundli'}
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              href="/login"
+              href="/signup"
               className="px-5 py-3 rounded-full border border-royal/30 bg-pearl text-royal text-sm font-semibold hover:bg-sky-soft/40 min-h-[46px] inline-flex items-center"
             >
-              {isHi ? 'ग्राहक पोर्टल / लॉगिन' : 'Customer Login'}
+              {isHi ? 'नया खाता बनाएं' : 'Create Account'}
             </Link>
           </div>
         </div>

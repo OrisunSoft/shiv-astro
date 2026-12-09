@@ -62,7 +62,6 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   const publicLinks = [
     { href: '/', label: t('home') },
     { href: '/about', label: t('about') },
-    { href: '/kundli', label: isHi ? 'कुंडली' : 'Kundli' },
     { href: '/talk-to-expert', label: t('talk') },
     { href: '/blog', label: t('blog') },
     { href: '/contact', label: t('contact') }
@@ -70,7 +69,8 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
 
   const customerPortalLinks = [
     { href: '/account', label: isHi ? 'डैशबोर्ड' : 'Dashboard' },
-    { href: '/talk-to-expert', label: isHi ? 'ज्योतिषाचार्य' : 'Experts' },
+    { href: '/account#experts', label: isHi ? 'ज्योतिषाचार्य' : 'Experts' },
+    { href: '/account#rashi', label: isHi ? 'अपनी राशि' : 'Rashi' },
     { href: '/shop', label: isHi ? 'रत्न शॉप' : 'Gem Shop' },
     { href: '/books', label: isHi ? 'पुस्तकें' : 'Books' },
     { href: '/kundli', label: isHi ? 'कुंडली' : 'Kundli' }

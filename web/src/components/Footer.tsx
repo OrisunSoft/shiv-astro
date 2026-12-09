@@ -41,9 +41,9 @@ export async function Footer({ locale, settings }: { locale: string; settings: P
           className="w-full h-auto block"
         />
       </div>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
-        {/* Brand (full width on mobile, 1 col on desktop) */}
-        <div className="col-span-2 lg:col-span-1 space-y-2.5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-6">
+        {/* Brand (1 col) */}
+        <div className="space-y-2.5">
           <Image
             src={logoSrc}
             alt="ShivAstro"
@@ -59,36 +59,20 @@ export async function Footer({ locale, settings }: { locale: string; settings: P
           <p className="text-xs sm:text-sm text-navy/85 leading-relaxed max-w-md">{tFooter('about')}</p>
         </div>
 
-        {/* Quick Links (Col 1 on mobile) */}
-        <div className="col-span-1">
+        {/* Quick Links (1 col) */}
+        <div>
           <h3 className="font-bold text-sm sm:text-base mb-2.5 text-navy">{tFooter('quickLinks')}</h3>
           <ul className="space-y-1.5 text-xs sm:text-sm text-navy/85">
             <li><Link href="/" className="hover:text-royal py-0.5 inline-block">{tNav('home')}</Link></li>
             <li><Link href="/about" className="hover:text-royal py-0.5 inline-block">{tNav('about')}</Link></li>
-            <li><Link href="/kundli" className="hover:text-royal py-0.5 inline-block">{locale === 'hi' ? 'कुंडली निर्माण' : 'Janam Kundli'}</Link></li>
-            <li><Link href="/shop" className="hover:text-royal py-0.5 inline-block">{tNav('shop')}</Link></li>
-            <li><Link href="/books" className="hover:text-royal py-0.5 inline-block">{tNav('books')}</Link></li>
             <li><Link href="/talk-to-expert" className="hover:text-royal py-0.5 inline-block">{tNav('talk')}</Link></li>
             <li><Link href="/blog" className="hover:text-royal py-0.5 inline-block">{tNav('blog')}</Link></li>
             <li><Link href="/contact" className="hover:text-royal py-0.5 inline-block">{tNav('contact')}</Link></li>
           </ul>
         </div>
 
-        {/* Policies & Admin (Col 2 on mobile) */}
-        <div className="col-span-1">
-          <h3 className="font-bold text-sm sm:text-base mb-2.5 text-navy">{tFooter('policiesTitle')}</h3>
-          <ul className="space-y-1.5 text-xs sm:text-sm text-navy/85">
-            <li><Link href="/policies/privacy" className="hover:text-royal py-0.5 inline-block">{tFooter('privacy')}</Link></li>
-            <li><Link href="/policies/terms" className="hover:text-royal py-0.5 inline-block">{tFooter('terms')}</Link></li>
-            <li><Link href="/policies/refund" className="hover:text-royal py-0.5 inline-block">{tFooter('refund')}</Link></li>
-            <li><Link href="/policies/disclaimer" className="hover:text-royal py-0.5 inline-block">{tFooter('disclaimer')}</Link></li>
-            <li><Link href="/login" className="hover:text-royal py-0.5 inline-block font-medium text-royal">{locale === 'hi' ? 'ग्राहक लॉगिन' : 'Customer Login'}</Link></li>
-            <li><NextLink href="/admin" className="hover:text-royal py-0.5 inline-block font-semibold text-navy">{locale === 'hi' ? 'एडमिन / विशेषज्ञ लॉगिन' : 'Admin & Expert Login'}</NextLink></li>
-          </ul>
-        </div>
-
-        {/* Contact & Address (full width compact strip on mobile, 1 col on desktop) */}
-        <div className="col-span-2 lg:col-span-1 pt-2 lg:pt-0 border-t lg:border-t-0 border-royal/15">
+        {/* Contact & Address (1 col) */}
+        <div className="sm:col-span-2 lg:col-span-1 pt-2 lg:pt-0 border-t lg:border-t-0 border-royal/15">
           <h3 className="font-bold text-sm sm:text-base mb-2.5 text-navy">{tFooter('contactTitle')}</h3>
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 text-xs sm:text-sm text-navy/85">
             <li className="flex items-start gap-2">

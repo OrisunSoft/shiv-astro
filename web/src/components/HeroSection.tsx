@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { MessageCircle, Sparkles } from 'lucide-react';
+import { MessageCircle, Sparkles, LogIn, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 
@@ -79,7 +79,26 @@ export function HeroSection({
             {subline}
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row gap-4">
+          {/* Mobile: Login & Sign Up Buttons */}
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:hidden">
+            <Link
+              href="/login"
+              className="gold-btn px-4 py-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[48px]"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{locale === 'hi' ? 'लॉगिन' : 'Login'}</span>
+            </Link>
+            <Link
+              href="/signup"
+              className="px-4 py-3 rounded-full text-sm font-semibold bg-pearl/95 text-navy border border-gold/60 hover:bg-pearl transition-all inline-flex items-center justify-center gap-1.5 min-h-[48px] shadow-soft"
+            >
+              <UserPlus className="w-4 h-4 text-royal" />
+              <span>{locale === 'hi' ? 'साइन अप' : 'Sign Up'}</span>
+            </Link>
+          </div>
+
+          {/* Desktop: Primary Consultation & WhatsApp CTAs */}
+          <div className="mt-8 hidden sm:flex flex-row gap-4">
             <Link
               href="/talk-to-expert"
               className="gold-btn px-8 py-3.5 rounded-full text-base inline-flex items-center justify-center min-h-[48px]"

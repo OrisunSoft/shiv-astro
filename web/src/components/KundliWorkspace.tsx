@@ -36,6 +36,8 @@ export function KundliWorkspace({ locale }: { locale: string }) {
   const [showCityDropdown, setShowCityDropdown] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState<KundliResponse | null>(null);
 
@@ -81,7 +83,29 @@ export function KundliWorkspace({ locale }: { locale: string }) {
   };
 
   useEffect(() => {
-    void generateKundli();
+    let active = true;
+    Promise.all([
+      fetch(`${API_URL}/api/customer/me`, { credentials: 'include' }).then((r) => r.ok),
+      fetch(`${API_URL}/api/admin/me`, { credentials: 'include' }).then((r) => r.ok)
+    ])
+      .then(([custOk, staffOk]) => {
+        if (!active) return;
+        const ok = custOk || staffOk;
+        setAuthorized(ok);
+        setAuthChecked(true);
+        if (ok) {
+          void generateKundli();
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAuthorized(false);
+          setAuthChecked(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale]);
 
@@ -129,6 +153,80 @@ export function KundliWorkspace({ locale }: { locale: string }) {
       : isHi
       ? 'चंद्र कुंडली'
       : 'Chandra Kundli';
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5] text-[#1E2433] text-sm">
+        {isHi ? 'सत्र की जांच हो रही है...' : 'Checking session...'}
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
+        <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
+          <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
+          <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
+            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600">
+            {isHi
+              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
+              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+          </p>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
+              {isHi ? 'लॉगिन करें' : 'Login'}
+            </Link>
+            <Link
+              href="/signup"
+              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
+            >
+              {isHi ? 'साइन अप करें' : 'Sign Up'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5] text-[#1E2433] text-sm">
+        {isHi ? 'सत्र की जांच हो रही है...' : 'Checking session...'}
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
+        <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
+          <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
+          <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
+            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600">
+            {isHi
+              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
+              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+          </p>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
+              {isHi ? 'लॉगिन करें' : 'Login'}
+            </Link>
+            <Link
+              href="/signup"
+              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
+            >
+              {isHi ? 'साइन अप करें' : 'Sign Up'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#FAF8F5] min-h-screen py-6 sm:py-10 text-[#1E2433]">
@@ -498,7 +596,44 @@ export function KundliWorkspace({ locale }: { locale: string }) {
                   <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
                     {data.vimshottari_dasha.timeline.map((maha) => {
                       const isOpen = expandedMaha === maha.lord_en;
-                      return (
+                      if (!authChecked) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5] text-[#1E2433] text-sm">
+        {isHi ? 'सत्र की जांच हो रही है...' : 'Checking session...'}
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
+        <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
+          <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
+          <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
+            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600">
+            {isHi
+              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
+              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+          </p>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
+              {isHi ? 'लॉगिन करें' : 'Login'}
+            </Link>
+            <Link
+              href="/signup"
+              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
+            >
+              {isHi ? 'साइन अप करें' : 'Sign Up'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                         <div
                           key={maha.lord_en}
                           className={`rounded-xl border ${
