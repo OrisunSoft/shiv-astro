@@ -37,6 +37,10 @@ app.use(express.json({ limit: '5mb' }));
 // Only public uploads are served statically; private PDFs live outside publicDir
 app.use('/uploads/public', express.static(publicDir));
 
+app.get('/', (_req, res) => {
+  res.json({ ok: true, service: 'shivastro-api', message: 'ShivAstro Express API is running' });
+});
+
 app.use('/api', publicRouter);
 app.use('/api/admin', adminRouter);
 
