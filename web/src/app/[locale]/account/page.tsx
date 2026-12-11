@@ -173,6 +173,36 @@ export default function CustomerAccountPage() {
             </div>
 
             <div className="bg-pearl border border-gold/35 rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-heading text-xl font-bold text-navy">
+                  {isHi ? 'मेरी सहेजी गई कुंडलियाँ' : 'My Saved Kundlis'}
+                </h2>
+                <Link href="/kundli" className="text-xs font-semibold text-royal hover:underline">
+                  {isHi ? '+ नई कुंडली बनाएं' : '+ New Kundli'}
+                </Link>
+              </div>
+              {data.kundlis.length === 0 ? (
+                <p className="text-xs text-navy/60">{isHi ? 'अभी कोई कुंडली सहेजी नहीं गई है।' : 'No saved Kundlis yet.'}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {data.kundlis.map((k) => (
+                    <Link
+                      key={k.id}
+                      href="/kundli"
+                      className="p-3 rounded-xl bg-ivory border border-gold/25 hover:border-gold transition-colors block"
+                    >
+                      <p className="text-sm font-semibold text-navy">{k.name}</p>
+                      <p className="text-xs text-navy/70">
+                        {k.birthDate} • {k.city}
+                      </p>
+                      <p className="text-[11px] text-royal font-medium mt-0.5">{k.nakshatra}</p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-pearl border border-gold/35 rounded-2xl p-5 space-y-3">
               <h2 className="font-heading text-xl font-bold text-navy">
                 {isHi ? 'मेरे ऑर्डर (रत्न एवं पुस्तकें)' : 'My Orders (Gems & Books)'}
               </h2>
