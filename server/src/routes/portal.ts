@@ -250,7 +250,8 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
 
     const paymentSettings: Record<string, string> = {};
     for (const s of settingsRows) {
-      if (s.value) paymentSettings[s.key] = s.value;
+      const val = s.value || s.valueEn || s.valueHi;
+      if (val) paymentSettings[s.key] = val;
     }
 
     res.json({ customer, consultations, orders, kundlis, paymentSettings });
@@ -369,7 +370,8 @@ portalRouter.get('/expert/me', async (req: Request, res: Response) => {
 
     const paymentSettings: Record<string, string> = {};
     for (const s of settingsRows) {
-      if (s.value) paymentSettings[s.key] = s.value;
+      const val = s.value || s.valueEn || s.valueHi;
+      if (val) paymentSettings[s.key] = val;
     }
 
     res.json({ expert, consultations, events, paymentSettings });

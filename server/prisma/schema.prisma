@@ -276,3 +276,10 @@ model SavedKundli {
   chartData    Json
   createdAt    DateTime  @default(now())
 }
+
+model UploadedAsset {
+  filename  String   @id
+  mimeType  String
+  data      Bytes    @db.LongBlob
+  createdAt DateTime @default(now())
+}

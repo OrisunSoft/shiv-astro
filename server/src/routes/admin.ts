@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import fs from 'fs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -1085,7 +1086,7 @@ adminRouter.post('/upload', (req, res, next) => {
     return;
   }
 
-  uploadPublicImage.single('file')(req, res, (err) => {
+  uploadPublicImage.single('file')(req, res, async (err) => {
     if (err) {
       res.status(400).json({ error: err.message });
       return;
@@ -1093,6 +1094,16 @@ adminRouter.post('/upload', (req, res, next) => {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
       return;
+    }
+    try {
+      const buf = fs.readFileSync(req.file.path);
+      await prisma.uploadedAsset.upsert({
+        where: { filename: req.file.filename },
+        update: { mimeType: req.file.mimetype, data: buf },
+        create: { filename: req.file.filename, mimeType: req.file.mimetype, data: buf }
+      });
+    } catch (dbErr) {
+      console.error('[Upload DB backup failed]', dbErr);
     }
     res.json({ path: `/uploads/public/${req.file.filename}` });
   });

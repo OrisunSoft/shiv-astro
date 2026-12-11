@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { resolveCity } from '../lib/cities.js';
+import { resolveCityAsync } from '../lib/cities.js';
 import { env } from '../lib/env.js';
 
 export interface KundliInput {
@@ -287,7 +287,7 @@ function addJulianYears(dt: DateTime, years: number): DateTime {
 
 export async function calculateKundli(input: KundliInput): Promise<KundliResult> {
   const swe = await getSwe();
-  const resolved = resolveCity(input.city);
+  const resolved = await resolveCityAsync(input.city);
   const latitude = typeof input.latitude === 'number' && !Number.isNaN(input.latitude) ? input.latitude : resolved.latitude;
   const longitude = typeof input.longitude === 'number' && !Number.isNaN(input.longitude) ? input.longitude : resolved.longitude;
   const timezone = input.timezone_iana || resolved.timezone_iana || 'Asia/Kolkata';

@@ -24,7 +24,7 @@ export function KundliWorkspace({ locale }: { locale: string }) {
   const [tob, setTob] = useState('06:30:00');
   const [unknownTime, setUnknownTime] = useState(false);
   const [cityQuery, setCityQuery] = useState('Aligarh, India');
-  const [selectedCity, setSelectedCity] = useState<CityOption>({
+  const [selectedCity, setSelectedCity] = useState<CityOption | null>({
     city: 'Aligarh',
     state: 'Uttar Pradesh',
     country: 'India',
@@ -59,10 +59,14 @@ export function KundliWorkspace({ locale }: { locale: string }) {
           name: name || 'User',
           date_of_birth: dob,
           time_of_birth: tob,
-          city: selectedCity.city,
-          latitude: selectedCity.latitude,
-          longitude: selectedCity.longitude,
-          timezone_iana: selectedCity.timezone_iana,
+          city: selectedCity ? selectedCity.city : cityQuery.trim(),
+          ...(selectedCity
+            ? {
+                latitude: selectedCity.latitude,
+                longitude: selectedCity.longitude,
+                timezone_iana: selectedCity.timezone_iana
+              }
+            : {}),
           unknown_time: unknownTime,
           language: isHi ? 'hi' : 'en'
         })
@@ -111,6 +115,9 @@ export function KundliWorkspace({ locale }: { locale: string }) {
 
   const handleCityInput = async (val: string) => {
     setCityQuery(val);
+    if (selectedCity && !val.toLowerCase().startsWith(selectedCity.city.toLowerCase())) {
+      setSelectedCity(null);
+    }
     setShowCityDropdown(true);
     try {
       const res = await fetch(`${API_URL}/api/cities?q=${encodeURIComponent(val)}`);

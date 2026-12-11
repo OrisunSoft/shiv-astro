@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
-import { searchCities } from '../lib/cities.js';
+import { searchCitiesAsync } from '../lib/cities.js';
 import { calculateKundli, generateKundliReading } from '../services/kundliEngine.js';
 
 export const kundliRouter = Router();
@@ -43,9 +43,10 @@ function isAuthenticated(req: Request): { authenticated: boolean; customerId: nu
   return { authenticated: false, customerId: null };
 }
 
-kundliRouter.get('/cities', (req: Request, res: Response) => {
+kundliRouter.get('/cities', async (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q : '';
-  res.json({ cities: searchCities(q, 12) });
+  const cities = await searchCitiesAsync(q, 12);
+  res.json({ cities });
 });
 
 kundliRouter.post('/kundli', async (req: Request, res: Response) => {

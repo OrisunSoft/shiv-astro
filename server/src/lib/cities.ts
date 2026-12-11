@@ -107,3 +107,76 @@ export function resolveCity(cityName?: string): CityRecord {
   const partial = CITIES_DB.find((c) => q.includes(c.city.toLowerCase()) || c.city.toLowerCase().startsWith(q));
   return partial || CITIES_DB[0];
 }
+
+function inferTimezone(country: string, lon: number): string {
+  const c = country.toLowerCase();
+  if (c.includes('india')) return 'Asia/Kolkata';
+  if (c.includes('nepal')) return 'Asia/Kathmandu';
+  if (c.includes('united kingdom') || c === 'uk') return 'Europe/London';
+  if (c.includes('united arab emirates') || c === 'uae') return 'Asia/Dubai';
+  if (c.includes('singapore')) return 'Asia/Singapore';
+  const offsetHours = Math.round(lon / 15);
+  if (offsetHours === 0) return 'UTC';
+  return offsetHours > 0 ? `Etc/GMT-${offsetHours}` : `Etc/GMT+${Math.abs(offsetHours)}`;
+}
+
+async function geocodeNominatim(query: string, limit = 6): Promise<CityRecord[]> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=${limit}&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'ShivAstroGroup/1.0 (https://www.myshivastrogruop.in)' },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      display_name?: string;
+      lat: string;
+      lon: string;
+      address?: { city?: string; town?: string; village?: string; state?: string; country?: string };
+    }>;
+    return rows.map((r) => {
+      const city = r.address?.city || r.address?.town || r.address?.village || (r.display_name || query).split(',')[0].trim();
+      const state = r.address?.state || '';
+      const country = r.address?.country || 'India';
+      const latitude = Number(r.lat);
+      const longitude = Number(r.lon);
+      return {
+        city,
+        state,
+        country,
+        latitude,
+        longitude,
+        timezone_iana: inferTimezone(country, longitude)
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function searchCitiesAsync(query: string, limit = 12): Promise<CityRecord[]> {
+  const local = searchCities(query, limit);
+  if (local.length >= 3 || query.trim().length < 3) return local;
+  const remote = await geocodeNominatim(query, limit - local.length);
+  const seen = new Set(local.map((c) => `${c.city.toLowerCase()}-${c.state.toLowerCase()}`));
+  const merged = [...local];
+  for (const r of remote) {
+    const key = `${r.city.toLowerCase()}-${r.state.toLowerCase()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(r);
+    }
+  }
+  return merged;
+}
+
+export async function resolveCityAsync(cityName?: string): Promise<CityRecord> {
+  const q = (cityName || '').trim().toLowerCase();
+  if (!q) return CITIES_DB[0];
+  const exact = CITIES_DB.find((c) => c.city.toLowerCase() === q);
+  if (exact) return exact;
+  const partial = CITIES_DB.find((c) => q.includes(c.city.toLowerCase()) || c.city.toLowerCase().startsWith(q));
+  if (partial) return partial;
+  const remote = await geocodeNominatim(cityName || '', 1);
+  return remote[0] || CITIES_DB[0];
+}

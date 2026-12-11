@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import { env } from './lib/env.js';
 import { publicDir } from './middleware/upload.js';
+import { prisma } from './lib/prisma.js';
 import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
 import { kundliRouter } from './routes/kundli.js';
@@ -43,6 +44,26 @@ app.use(express.json({ limit: '5mb' }));
 
 // Only public uploads are served statically; private PDFs live outside publicDir
 app.use('/uploads/public', express.static(publicDir));
+app.get('/uploads/public/:filename', async (req, res, next) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const asset = await prisma.uploadedAsset.findUnique({ where: { filename } });
+    if (!asset) {
+      next();
+      return;
+    }
+    try {
+      fs.writeFileSync(path.join(publicDir, filename), asset.data);
+    } catch {
+      // ignore disk write error on read-only FS
+    }
+    res.setHeader('Content-Type', asset.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.send(Buffer.from(asset.data));
+  } catch (err) {
+    next(err);
+  }
+});
 
 app.use('/api', publicRouter);
 app.use('/api', kundliRouter);

@@ -51,7 +51,28 @@ export interface ExpertMeResponse {
   };
 }
 
-function loadImg(src: string): Promise<HTMLImageElement | null> {
+async function loadImg(src: string): Promise<HTMLImageElement | null> {
+  try {
+    const res = await fetch(src, { credentials: 'include' });
+    if (res.ok) {
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      return await new Promise((resolve) => {
+        const img = new window.Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve(null);
+        };
+        img.src = objUrl;
+      });
+    }
+  } catch {
+    // fallback below
+  }
   return new Promise((resolve) => {
     const img = new window.Image();
     img.crossOrigin = 'anonymous';
@@ -464,6 +485,11 @@ function EnquiryRow({
 }) {
   const [status, setStatus] = useState(item.status);
   const [notes, setNotes] = useState(item.notes || '');
+
+  useEffect(() => {
+    setStatus(item.status);
+    setNotes(item.notes || '');
+  }, [item.status, item.notes]);
 
   return (
     <div className="bg-pearl border border-gold/35 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
