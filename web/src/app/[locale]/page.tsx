@@ -57,8 +57,8 @@ export default async function HomePage({ params: { locale } }: { params: { local
 
   const trustItems = [
     {
-      num: settings?.trust_years?.value || '25+',
-      label: getSettingText(settings, 'trust_years', locale, locale === 'hi' ? 'वर्षों की परंपरा' : 'Years of Lineage')
+      num: '13+',
+      label: locale === 'hi' ? 'वर्षों का अनुभव (2014 से)' : 'Years Experience (Since 2014)'
     },
     {
       num: settings?.trust_consultations?.value || '18,500+',

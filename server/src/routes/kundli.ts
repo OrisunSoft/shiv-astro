@@ -18,29 +18,29 @@ const kundliSchema = z.object({
   timezone_iana: z.string().trim().max(80).optional(),
   unknown_time: z.boolean().optional().default(false),
   language: z.enum(['en', 'hi']).optional().default('hi'),
-  save: z.boolean().optional().default(false)
+  save: z.boolean().optional().default(true)
 });
 
-function isAuthenticated(req: Request): { authenticated: boolean; customerId: number | null } {
+function isExpertOrStaff(req: Request): boolean {
   try {
-    const custToken = req.cookies?.shivastro_customer_token;
-    if (custToken) {
-      const decoded = jwt.verify(custToken, env.JWT_SECRET) as { customerId?: number; role?: string };
-      if (decoded?.role === 'CUSTOMER' && decoded.customerId) {
-        return { authenticated: true, customerId: decoded.customerId };
+    const expertToken = req.cookies?.shivastro_expert_token;
+    if (expertToken) {
+      const decoded = jwt.verify(expertToken, env.JWT_SECRET) as { expertId?: number; role?: string };
+      if (decoded?.role === 'EXPERT' && decoded.expertId) {
+        return true;
       }
     }
     const staffToken = req.cookies?.shivastro_token;
     if (staffToken) {
       const decoded = jwt.verify(staffToken, env.JWT_SECRET) as { role?: string };
       if (decoded?.role === 'ADMIN' || decoded?.role === 'EDITOR' || decoded?.role === 'EXPERT') {
-        return { authenticated: true, customerId: null };
+        return true;
       }
     }
   } catch {
-    return { authenticated: false, customerId: null };
+    return false;
   }
-  return { authenticated: false, customerId: null };
+  return false;
 }
 
 kundliRouter.get('/cities', async (req: Request, res: Response) => {
@@ -49,10 +49,21 @@ kundliRouter.get('/cities', async (req: Request, res: Response) => {
   res.json({ cities });
 });
 
+kundliRouter.get('/kundli/list', async (req: Request, res: Response) => {
+  if (!isExpertOrStaff(req)) {
+    res.status(401).json({ error: 'Expert or Admin login required' });
+    return;
+  }
+  const kundlis = await prisma.savedKundli.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: 50
+  });
+  res.json({ kundlis });
+});
+
 kundliRouter.post('/kundli', async (req: Request, res: Response) => {
-  const auth = isAuthenticated(req);
-  if (!auth.authenticated) {
-    res.status(401).json({ error: 'Please login to generate a Kundli' });
+  if (!isExpertOrStaff(req)) {
+    res.status(401).json({ error: 'Expert or Admin login required to generate Kundli' });
     return;
   }
   const parsed = kundliSchema.safeParse(req.body);
@@ -64,13 +75,13 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
   try {
     const chart = await calculateKundli(parsed.data);
     const reading = await generateKundliReading(chart, parsed.data.language);
+    const payload = { ...chart, reading };
 
-    const customerId = auth.customerId;
     let savedId: number | null = null;
-    if (parsed.data.save || customerId) {
+    if (parsed.data.save !== false) {
       const saved = await prisma.savedKundli.create({
         data: {
-          customerId,
+          customerId: null,
           name: chart.meta.name,
           birthDate: chart.meta.date_of_birth,
           birthTime: chart.meta.time_of_birth,
@@ -82,13 +93,13 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
           lagnaSign: chart.lagna.sign,
           rashiSign: chart.moon_summary.sign,
           nakshatra: chart.moon_summary.nakshatra_en,
-          chartData: chart as unknown as object
+          chartData: payload as unknown as object
         }
       });
       savedId = saved.id;
     }
 
-    res.json({ ...chart, reading, savedId });
+    res.json({ ...payload, savedId });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Kundli calculation failed';
     res.status(400).json({ error: msg });
@@ -96,8 +107,8 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
 });
 
 kundliRouter.post('/kundli/reading', async (req: Request, res: Response) => {
-  if (!isAuthenticated(req).authenticated) {
-    res.status(401).json({ error: 'Authentication required' });
+  if (!isExpertOrStaff(req)) {
+    res.status(401).json({ error: 'Expert or Admin authentication required' });
     return;
   }
   const { chart, language } = req.body as { chart?: unknown; language?: 'en' | 'hi' };

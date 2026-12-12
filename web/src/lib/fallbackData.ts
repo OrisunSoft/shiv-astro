@@ -10,7 +10,7 @@ export const FALLBACK_EXPERTS: Expert[] = [
     bioEn: 'Director of Shiv Astro Group (The Astrologer Department Of Aryavart). Specialist in Kundli, PDF Horoscope, Marriage, Mool Graha Shanti, Kaalsarp, Pitra Dosha, Sunderkand & Ramkatha.',
     bioHi: 'शिव एस्ट्रो ग्रुप (द एस्ट्रोलॉजर डिपार्टमेंट ऑफ आर्यावर्त) के निदेशक। कुंडली विश्लेषण, PDF कुंडली, विवाह, मूल ग्रह शांति, कालसर्प, पितृ दोष, सुंदरकांड एवं रामकथा विशेषज्ञ।',
     photoUrl: '/images/expert-1.jpg',
-    experienceYears: 24,
+    experienceYears: 13,
     languages: 'Hindi, English, Sanskrit',
     whatsapp: '919027120851',
     rating: 4.9,

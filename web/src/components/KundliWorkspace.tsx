@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Sparkles, MapPin, Calendar, Clock, ChevronDown, ChevronRight, AlertCircle, BookOpenCheck } from 'lucide-react';
+import { Sparkles, MapPin, Calendar, Clock, ChevronDown, ChevronRight, AlertCircle, BookOpenCheck, Download } from 'lucide-react';
 import { API_URL } from '@/lib/api';
 import { KundliResponse } from '@/lib/types';
 import { KundliSvgChart } from './KundliSvgChart';
+import { downloadKundliPdf } from './KundliPdfGenerator';
 import { Link } from '@/i18n/routing';
 
 interface CityOption {
@@ -16,7 +17,19 @@ interface CityOption {
   timezone_iana: string;
 }
 
-export function KundliWorkspace({ locale }: { locale: string }) {
+export function KundliWorkspace({
+  locale,
+  embedded = false,
+  expertName,
+  externalData,
+  onGenerated
+}: {
+  locale: string;
+  embedded?: boolean;
+  expertName?: string;
+  externalData?: KundliResponse | null;
+  onGenerated?: () => void;
+}) {
   const isHi = locale === 'hi';
 
   const [name, setName] = useState(isHi ? 'आरव शर्मा' : 'Aarav Sharma');
@@ -78,6 +91,7 @@ export function KundliWorkspace({ locale }: { locale: string }) {
         setData(json as KundliResponse);
         const cur = (json as KundliResponse).vimshottari_dasha.current_mahadasha;
         if (cur) setExpandedMaha(cur.lord_en);
+        onGenerated?.();
       }
     } catch {
       setError(isHi ? 'सर्वर से संपर्क नहीं हो सका' : 'Could not reach server');
@@ -87,14 +101,27 @@ export function KundliWorkspace({ locale }: { locale: string }) {
   };
 
   useEffect(() => {
+    if (externalData) {
+      setData(externalData);
+      const cur = externalData.vimshottari_dasha?.current_mahadasha;
+      if (cur) setExpandedMaha(cur.lord_en);
+    }
+  }, [externalData]);
+
+  useEffect(() => {
+    if (embedded) {
+      setAuthorized(true);
+      setAuthChecked(true);
+      return;
+    }
     let active = true;
     Promise.all([
-      fetch(`${API_URL}/api/customer/me`, { credentials: 'include' }).then((r) => r.ok),
+      fetch(`${API_URL}/api/expert/me`, { credentials: 'include' }).then((r) => r.ok),
       fetch(`${API_URL}/api/admin/me`, { credentials: 'include' }).then((r) => r.ok)
     ])
-      .then(([custOk, staffOk]) => {
+      .then(([expOk, staffOk]) => {
         if (!active) return;
-        const ok = custOk || staffOk;
+        const ok = expOk || staffOk;
         setAuthorized(ok);
         setAuthChecked(true);
         if (ok) {
@@ -111,7 +138,7 @@ export function KundliWorkspace({ locale }: { locale: string }) {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locale]);
+  }, [locale, embedded]);
 
   const handleCityInput = async (val: string) => {
     setCityQuery(val);
@@ -175,22 +202,16 @@ export function KundliWorkspace({ locale }: { locale: string }) {
         <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
           <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
           <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
-            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+            {isHi ? 'केवल विशेषज्ञ / एडमिन लॉगिन के लिए' : 'Expert / Staff Login Required'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
             {isHi
-              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
-              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+              ? 'जन्म कुंडली निर्माण एवं पीडीएफ डाउनलोड सुविधा केवल अधिकृत ज्योतिषाचार्य (Expert) लॉगिन के लिए उपलब्ध है।'
+              : 'Janam Kundli generation and watermarked PDF export are restricted to authorized Expert / Admin logins.'}
           </p>
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
-              {isHi ? 'लॉगिन करें' : 'Login'}
-            </Link>
-            <Link
-              href="/signup"
-              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
-            >
-              {isHi ? 'साइन अप करें' : 'Sign Up'}
+          <div className="pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-6 rounded-full text-sm font-semibold inline-block">
+              {isHi ? 'विशेषज्ञ लॉगिन करें' : 'Expert Sign In'}
             </Link>
           </div>
         </div>
@@ -212,22 +233,16 @@ export function KundliWorkspace({ locale }: { locale: string }) {
         <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
           <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
           <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
-            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+            {isHi ? 'केवल विशेषज्ञ / एडमिन लॉगिन के लिए' : 'Expert / Staff Login Required'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
             {isHi
-              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
-              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+              ? 'जन्म कुंडली निर्माण एवं पीडीएफ डाउनलोड सुविधा केवल अधिकृत ज्योतिषाचार्य (Expert) लॉगिन के लिए उपलब्ध है।'
+              : 'Janam Kundli generation and watermarked PDF export are restricted to authorized Expert / Admin logins.'}
           </p>
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
-              {isHi ? 'लॉगिन करें' : 'Login'}
-            </Link>
-            <Link
-              href="/signup"
-              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
-            >
-              {isHi ? 'साइन अप करें' : 'Sign Up'}
+          <div className="pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-6 rounded-full text-sm font-semibold inline-block">
+              {isHi ? 'विशेषज्ञ लॉगिन करें' : 'Expert Sign In'}
             </Link>
           </div>
         </div>
@@ -250,12 +265,26 @@ export function KundliWorkspace({ locale }: { locale: string }) {
                 {isHi ? 'वैदिक जन्म कुंडली निर्माण' : 'Vedic Janam Kundli Generator'}
               </h1>
             </div>
-            <Link
-              href="/talk-to-expert"
-              className="text-xs sm:text-sm font-semibold text-royal hover:underline whitespace-nowrap"
-            >
-              {isHi ? 'आचार्य से कुंडली परामर्श लें →' : 'Consult Acharya on Your Chart →'}
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {data && (
+                <button
+                  type="button"
+                  onClick={() => void downloadKundliPdf(data, expertName)}
+                  className="gold-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {isHi ? 'कुंडली PDF डाउनलोड (वॉटरमार्क सहित)' : 'Download Kundli PDF (Watermarked)'}
+                </button>
+              )}
+              {!embedded && (
+                <Link
+                  href="/talk-to-expert"
+                  className="text-xs sm:text-sm font-semibold text-royal hover:underline whitespace-nowrap"
+                >
+                  {isHi ? 'आचार्य से कुंडली परामर्श लें →' : 'Consult Acharya on Your Chart →'}
+                </Link>
+              )}
+            </div>
           </div>
 
           <form onSubmit={generateKundli} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
@@ -617,22 +646,16 @@ export function KundliWorkspace({ locale }: { locale: string }) {
         <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
           <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
           <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
-            {isHi ? 'कुंडली देखने के लिए लॉगिन आवश्यक है' : 'Login Required for Janam Kundli'}
+            {isHi ? 'केवल विशेषज्ञ / एडमिन लॉगिन के लिए' : 'Expert / Staff Login Required'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
             {isHi
-              ? 'अपनी सटीक वैदिक जन्म कुंडली, D1/D9 चार्ट और विंशोत्तरी दशा देखने के लिए कृपया लॉगिन या साइन अप करें।'
-              : 'Please sign in or create a free customer account to generate your Vedic Janam Kundli, D1/D9 charts, and Dasha timeline.'}
+              ? 'जन्म कुंडली निर्माण एवं पीडीएफ डाउनलोड सुविधा केवल अधिकृत ज्योतिषाचार्य (Expert) लॉगिन के लिए उपलब्ध है।'
+              : 'Janam Kundli generation and watermarked PDF export are restricted to authorized Expert / Admin logins.'}
           </p>
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <Link href="/login" className="gold-btn py-2.5 px-4 rounded-full text-sm font-semibold">
-              {isHi ? 'लॉगिन करें' : 'Login'}
-            </Link>
-            <Link
-              href="/signup"
-              className="py-2.5 px-4 rounded-full border border-royal/30 text-royal text-sm font-semibold hover:bg-sky-soft/40"
-            >
-              {isHi ? 'साइन अप करें' : 'Sign Up'}
+          <div className="pt-2">
+            <Link href="/login" className="gold-btn py-2.5 px-6 rounded-full text-sm font-semibold inline-block">
+              {isHi ? 'विशेषज्ञ लॉगिन करें' : 'Expert Sign In'}
             </Link>
           </div>
         </div>

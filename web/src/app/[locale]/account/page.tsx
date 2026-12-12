@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
-import { LogOut, Sparkles, Gem, BookOpen, Users, QrCode, Copy, Check, Star } from 'lucide-react';
+import { LogOut, Gem, BookOpen, Users, QrCode, Copy, Check, Star } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
 import { API_URL, assetUrl, pickLang } from '@/lib/api';
 import { Expert } from '@/lib/types';
@@ -120,7 +120,7 @@ export default function CustomerAccountPage() {
         </div>
 
         {/* Quick Portal Shortcuts */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <a href="#experts" className="bg-pearl border border-gold/35 rounded-2xl p-4 hover:border-gold transition-colors">
             <Users className="w-6 h-6 text-royal mb-2" />
             <h3 className="font-bold text-navy text-sm">{isHi ? 'ज्योतिषाचार्य से जुड़ें' : 'Our Experts'}</h3>
@@ -134,12 +134,7 @@ export default function CustomerAccountPage() {
           <Link href="/books" className="bg-pearl border border-gold/35 rounded-2xl p-4 hover:border-gold transition-colors">
             <BookOpen className="w-6 h-6 text-emerald mb-2" />
             <h3 className="font-bold text-navy text-sm">{isHi ? 'पुस्तक शॉपिंग' : 'Book Store'}</h3>
-            <p className="text-xs text-navy/70 mt-0.5">{isHi ? 'PDF एवं हार्ड कॉपी' : 'PDF & Hard Copy'}</p>
-          </Link>
-          <Link href="/kundli" className="bg-pearl border border-gold/35 rounded-2xl p-4 hover:border-gold transition-colors">
-            <Sparkles className="w-6 h-6 text-violet mb-2" />
-            <h3 className="font-bold text-navy text-sm">{isHi ? 'जन्म कुंडली बनाएं' : 'Kundli Generator'}</h3>
-            <p className="text-xs text-navy/70 mt-0.5">{isHi ? 'D1, D9 व दशा चार्ट' : 'D1, D9 & Dasha'}</p>
+            <p className="text-xs text-navy/70 mt-0.5">{isHi ? 'निःशुल्क वैदिक पुस्तकें' : 'Free Vedic Books'}</p>
           </Link>
         </div>
 
@@ -167,36 +162,6 @@ export default function CustomerAccountPage() {
                         {c.status}
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="bg-pearl border border-gold/35 rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-heading text-xl font-bold text-navy">
-                  {isHi ? 'मेरी सहेजी गई कुंडलियाँ' : 'My Saved Kundlis'}
-                </h2>
-                <Link href="/kundli" className="text-xs font-semibold text-royal hover:underline">
-                  {isHi ? '+ नई कुंडली बनाएं' : '+ New Kundli'}
-                </Link>
-              </div>
-              {data.kundlis.length === 0 ? (
-                <p className="text-xs text-navy/60">{isHi ? 'अभी कोई कुंडली सहेजी नहीं गई है।' : 'No saved Kundlis yet.'}</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {data.kundlis.map((k) => (
-                    <Link
-                      key={k.id}
-                      href="/kundli"
-                      className="p-3 rounded-xl bg-ivory border border-gold/25 hover:border-gold transition-colors block"
-                    >
-                      <p className="text-sm font-semibold text-navy">{k.name}</p>
-                      <p className="text-xs text-navy/70">
-                        {k.birthDate} • {k.city}
-                      </p>
-                      <p className="text-[11px] text-royal font-medium mt-0.5">{k.nakshatra}</p>
-                    </Link>
                   ))}
                 </div>
               )}

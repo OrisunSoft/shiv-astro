@@ -162,11 +162,13 @@ export default function AdminPage() {
                 {user.expertCode}
               </span>
             )}
-            <nav className="hidden md:flex items-center gap-3 ml-4 text-xs font-semibold text-navy/80">
+            <nav className="hidden lg:flex items-center gap-3 ml-4 text-xs font-semibold text-navy/80">
               <a href="#id-card" className="hover:text-royal">{lang === 'hi' ? 'आईडी कार्ड' : 'ID Card'}</a>
-              <a href="#events" className="hover:text-royal">{lang === 'hi' ? 'आगामी कार्यक्रम' : 'Upcoming Events'}</a>
-              <a href="#enquiries" className="hover:text-royal">{lang === 'hi' ? 'ग्राहक पूछताछ' : 'Customers'}</a>
-              <a href="#scanner" className="hover:text-royal">{lang === 'hi' ? 'भुगतान स्कैनर' : 'Payment QR'}</a>
+              <a href="#kundli-generator" className="hover:text-royal">{lang === 'hi' ? 'कुंडली बनाएं' : 'Generate Kundli'}</a>
+              <a href="#generated-kundlis" className="hover:text-royal">{lang === 'hi' ? 'निर्मित कुंडलियाँ' : 'Generated Kundlis'}</a>
+              <a href="#events" className="hover:text-royal">{lang === 'hi' ? 'कार्यक्रम' : 'Events'}</a>
+              <a href="#enquiries" className="hover:text-royal">{lang === 'hi' ? 'ग्राहक' : 'Customers'}</a>
+              <a href="#scanner" className="hover:text-royal">{lang === 'hi' ? 'स्कैनर' : 'Payment QR'}</a>
             </nav>
           </div>
           <div className="flex items-center gap-3">

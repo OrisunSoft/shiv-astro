@@ -19,13 +19,16 @@ export function BookDetailClient({ book, locale }: { book: Book; locale: string 
   const [hardCopyMode, setHardCopyMode] = useState(false);
 
   const title = pickLang(locale, book.titleEn, book.titleHi);
+  const externalLink = book.previewPdfPath?.startsWith('http') ? book.previewPdfPath : null;
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap gap-3">
         {book.isFree ? (
           <a
-            href={`${API_URL}/api/books/${book.slug}/free-download`}
+            href={externalLink || `${API_URL}/api/books/${book.slug}/free-download`}
+            target={externalLink ? '_blank' : undefined}
+            rel={externalLink ? 'noopener noreferrer' : undefined}
             className="gold-btn px-6 py-3 rounded-full text-sm inline-flex items-center gap-2 min-h-[44px]"
           >
             <Download className="w-4 h-4" />
@@ -60,14 +63,16 @@ export function BookDetailClient({ book, locale }: { book: Book; locale: string 
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => setShowPreview((s) => !s)}
-          className="px-5 py-3 rounded-full text-sm font-semibold border border-gold/60 bg-pearl text-navy hover:bg-sand/60 inline-flex items-center gap-2 min-h-[44px]"
-        >
-          <Eye className="w-4 h-4" />
-          <span>{t('previewTitle')}</span>
-        </button>
+        {!externalLink && (
+          <button
+            type="button"
+            onClick={() => setShowPreview((s) => !s)}
+            className="px-5 py-3 rounded-full text-sm font-semibold border border-gold/60 bg-pearl text-navy hover:bg-sand/60 inline-flex items-center gap-2 min-h-[44px]"
+          >
+            <Eye className="w-4 h-4" />
+            <span>{t('previewTitle')}</span>
+          </button>
+        )}
       </div>
 
       {showPreview && (

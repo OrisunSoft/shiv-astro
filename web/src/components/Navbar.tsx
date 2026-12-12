@@ -75,15 +75,16 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     { href: '/account#experts', label: isHi ? 'ज्योतिषाचार्य' : 'Experts' },
     { href: '/account#rashi', label: isHi ? 'अपनी राशि' : 'Rashi' },
     { href: '/shop', label: isHi ? 'रत्न शॉप' : 'Gem Shop' },
-    { href: '/books', label: isHi ? 'पुस्तकें' : 'Books' },
-    { href: '/kundli', label: isHi ? 'कुंडली' : 'Kundli' }
+    { href: '/books', label: isHi ? 'पुस्तकें' : 'Books' }
   ];
 
   const expertPortalLinks = [
     { href: '/expert/dashboard#id-card', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
-    { href: '/expert/dashboard#events', label: isHi ? 'आगामी कार्यक्रम' : 'Upcoming Events' },
-    { href: '/expert/dashboard#enquiries', label: isHi ? 'ग्राहक पूछताछ' : 'Customers' },
-    { href: '/expert/dashboard#scanner', label: isHi ? 'भुगतान स्कैनर' : 'Payment QR' }
+    { href: '/expert/dashboard#kundli-generator', label: isHi ? 'कुंडली बनाएं' : 'Generate Kundli' },
+    { href: '/expert/dashboard#generated-kundlis', label: isHi ? 'निर्मित कुंडलियाँ' : 'Kundlis' },
+    { href: '/expert/dashboard#events', label: isHi ? 'कार्यक्रम' : 'Events' },
+    { href: '/expert/dashboard#enquiries', label: isHi ? 'ग्राहक' : 'Customers' },
+    { href: '/expert/dashboard#scanner', label: isHi ? 'स्कैनर' : 'QR' }
   ];
 
   const activeLinks = isExpertPortal

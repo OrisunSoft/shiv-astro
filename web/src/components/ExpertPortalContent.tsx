@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2, Sparkles, FileText, Eye } from 'lucide-react';
 import { API_URL, assetUrl } from '@/lib/api';
+import { KundliResponse } from '@/lib/types';
+import { KundliWorkspace } from './KundliWorkspace';
+import { downloadKundliPdf } from './KundliPdfGenerator';
 
 export interface ExpertMeResponse {
   expert: {
@@ -85,11 +88,26 @@ async function loadImg(src: string): Promise<HTMLImageElement | null> {
 export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi'; onUnauthorized?: () => void }) {
   const isHi = lang === 'hi';
   const [data, setData] = useState<ExpertMeResponse | null>(null);
+  const [kundlis, setKundlis] = useState<Array<{ id: number; name: string; birthDate: string; birthTime: string; city: string; nakshatra: string; chartData: KundliResponse; createdAt: string }>>([]);
+  const [selectedKundli, setSelectedKundli] = useState<KundliResponse | null>(null);
+  const [showKundliMaker, setShowKundliMaker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savedNoticeId, setSavedNoticeId] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<string>('');
   const [downloading, setDownloading] = useState(false);
+
+  const loadKundlis = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/kundli/list`, { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        setKundlis(json.kundlis || []);
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const load = async () => {
     try {
@@ -100,6 +118,7 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
       }
       const json = (await res.json()) as ExpertMeResponse;
       setData(json);
+      await loadKundlis();
     } catch {
       onUnauthorized?.();
     } finally {
@@ -266,6 +285,17 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
         <a href="#id-card" className="px-3.5 py-2 rounded-xl bg-navy text-pearl text-xs font-semibold">
           {isHi ? 'मेरा आईडी कार्ड' : 'My ID Card'}
         </a>
+        <a
+          href="#kundli-generator"
+          onClick={() => setShowKundliMaker(true)}
+          className="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold hover:bg-amber-200 inline-flex items-center gap-1"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          {isHi ? 'कुंडली बनाएं' : 'Generate Kundli'}
+        </a>
+        <a href="#generated-kundlis" className="px-3.5 py-2 rounded-xl bg-violet/10 text-violet text-xs font-semibold">
+          {isHi ? `निर्मित कुंडलियाँ (${kundlis.length})` : `Generated Kundlis (${kundlis.length})`}
+        </a>
         <a href="#events" className="px-3.5 py-2 rounded-xl bg-sky-soft text-royal text-xs font-semibold hover:bg-sky">
           {isHi ? `आगामी कार्यक्रम (${events.length})` : `Upcoming Events (${events.length})`}
         </a>
@@ -386,6 +416,102 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           </p>
         </div>
       </div>
+
+      {/* Kundli Generation Workspace (Expert Only) */}
+      <section id="kundli-generator" className="space-y-4 print:hidden scroll-mt-20">
+        <div className="bg-pearl border border-gold/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-bold text-navy flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-gold-dark" />
+              {isHi ? 'वैदिक जन्म कुंडली निर्माण प्रणाली' : 'Vedic Janam Kundli Generator'}
+            </h2>
+            <p className="text-xs sm:text-sm text-navy/75 mt-0.5">
+              {isHi
+                ? 'सटीक लाहिड़ी अयनांश गणना एवं शिव एस्ट्रो ग्रुप लोगो वॉटरमार्क सहित कुंडली PDF डाउनलोड करें।'
+                : 'Generate exact Lahiri sidereal charts and export watermarked Kundli PDF reports.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowKundliMaker((v) => !v)}
+            className="gold-btn px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+          >
+            <Sparkles className="w-4 h-4" />
+            {showKundliMaker
+              ? isHi
+                ? 'कुंडली जनरेटर छिपाएं'
+                : 'Hide Kundli Generator'
+              : isHi
+              ? 'नई कुंडली बनाएं'
+              : 'Generate Kundli'}
+          </button>
+        </div>
+
+        {showKundliMaker && (
+          <div className="rounded-2xl overflow-hidden border border-gold/40">
+            <KundliWorkspace
+              locale={lang}
+              embedded={true}
+              expertName={isHi ? expert.nameHi || expert.nameEn : expert.nameEn}
+              externalData={selectedKundli}
+              onGenerated={() => void loadKundlis()}
+            />
+          </div>
+        )}
+      </section>
+
+      {/* Generated Kundlis List */}
+      <section id="generated-kundlis" className="space-y-4 print:hidden scroll-mt-20">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-2xl font-bold text-navy flex items-center gap-2">
+            <FileText className="w-5 h-5 text-royal" />
+            {isHi ? `निर्मित कुंडलियाँ (${kundlis.length})` : `Generated Kundlis (${kundlis.length})`}
+          </h2>
+        </div>
+        {kundlis.length === 0 ? (
+          <p className="text-sm text-navy/70 bg-pearl border border-gold/30 rounded-2xl p-5">
+            {isHi ? 'अभी कोई कुंडली नहीं बनाई गई है। ऊपर "नई कुंडली बनाएं" पर क्लिक करें।' : 'No Kundlis generated yet. Click "Generate Kundli" above.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {kundlis.map((k) => (
+              <div key={k.id} className="bg-pearl border border-gold/35 rounded-2xl p-4 space-y-3 shadow-soft">
+                <div>
+                  <p className="font-bold text-navy text-base">{k.name}</p>
+                  <p className="text-xs text-navy/75">
+                    {k.birthDate} {k.birthTime} • {k.city}
+                  </p>
+                  <p className="text-xs text-royal font-semibold mt-1">
+                    {isHi ? 'नक्षत्र:' : 'Nakshatra:'} {k.nakshatra}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-gold/20">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedKundli(k.chartData);
+                      setShowKundliMaker(true);
+                      document.getElementById('kundli-generator')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="flex-1 px-3 py-2 rounded-full border border-royal/30 text-royal text-xs font-semibold inline-flex items-center justify-center gap-1 hover:bg-sky-soft/40"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {isHi ? 'चार्ट देखें' : 'View Chart'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void downloadKundliPdf(k.chartData, expert.nameEn)}
+                    className="flex-1 gold-btn px-3 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {isHi ? 'PDF डाउनलोड' : 'Download PDF'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Upcoming Assigned Events */}
       <section id="events" className="space-y-4 print:hidden scroll-mt-20">

@@ -26,7 +26,7 @@ export async function bootstrapPortalData(): Promise<void> {
           bioHi:
             'शिव एस्ट्रो ग्रुप (द एस्ट्रोलॉजर डिपार्टमेंट ऑफ आर्यावर्त) के निदेशक। जन्म कुंडली विश्लेषण, PDF कुंडली, विवाह, मूल ग्रह शांति, कालसर्प दोष, पितृ दोष, सुंदरकांड, रामकथा एवं श्रीमद्भागवत कथा के विशेषज्ञ।',
           photoUrl: '/images/expert-1.jpg',
-          experienceYears: 24,
+          experienceYears: 13,
           languages: 'Hindi, English, Sanskrit',
           whatsapp: '919027120851',
           rating: 4.9,
