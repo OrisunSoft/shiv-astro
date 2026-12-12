@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2, Sparkles, FileText, Eye } from 'lucide-react';
+import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2, Sparkles, FileText, Eye, Trash2 } from 'lucide-react';
 import { API_URL, assetUrl } from '@/lib/api';
 import { KundliResponse } from '@/lib/types';
 import { KundliWorkspace } from './KundliWorkspace';
@@ -505,6 +505,18 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
                   >
                     <Download className="w-3.5 h-3.5" />
                     {isHi ? 'PDF डाउनलोड' : 'Download PDF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(isHi ? 'क्या आप यह कुंडली हटाना चाहते हैं?' : 'Delete this Kundli?')) return;
+                      await fetch(`${API_URL}/api/kundli/${k.id}`, { method: 'DELETE', credentials: 'include' });
+                      await loadKundlis();
+                    }}
+                    className="p-2 rounded-full border border-ruby/30 text-ruby hover:bg-ruby/10 shrink-0"
+                    title={isHi ? 'हटाएं' : 'Delete'}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

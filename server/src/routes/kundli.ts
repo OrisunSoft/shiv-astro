@@ -79,24 +79,50 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
 
     let savedId: number | null = null;
     if (parsed.data.save !== false) {
-      const saved = await prisma.savedKundli.create({
-        data: {
-          customerId: null,
+      const existing = await prisma.savedKundli.findFirst({
+        where: {
           name: chart.meta.name,
           birthDate: chart.meta.date_of_birth,
           birthTime: chart.meta.time_of_birth,
           city: chart.meta.city,
-          latitude: chart.meta.latitude,
-          longitude: chart.meta.longitude,
-          timezoneIana: chart.meta.timezone_iana,
-          unknownTime: chart.meta.unknown_time,
-          lagnaSign: chart.lagna.sign,
-          rashiSign: chart.moon_summary.sign,
-          nakshatra: chart.moon_summary.nakshatra_en,
-          chartData: payload as unknown as object
+          unknownTime: chart.meta.unknown_time
         }
       });
-      savedId = saved.id;
+
+      if (existing) {
+        const updated = await prisma.savedKundli.update({
+          where: { id: existing.id },
+          data: {
+            latitude: chart.meta.latitude,
+            longitude: chart.meta.longitude,
+            timezoneIana: chart.meta.timezone_iana,
+            lagnaSign: chart.lagna.sign,
+            rashiSign: chart.moon_summary.sign,
+            nakshatra: chart.moon_summary.nakshatra_en,
+            chartData: payload as unknown as object
+          }
+        });
+        savedId = updated.id;
+      } else {
+        const saved = await prisma.savedKundli.create({
+          data: {
+            customerId: null,
+            name: chart.meta.name,
+            birthDate: chart.meta.date_of_birth,
+            birthTime: chart.meta.time_of_birth,
+            city: chart.meta.city,
+            latitude: chart.meta.latitude,
+            longitude: chart.meta.longitude,
+            timezoneIana: chart.meta.timezone_iana,
+            unknownTime: chart.meta.unknown_time,
+            lagnaSign: chart.lagna.sign,
+            rashiSign: chart.moon_summary.sign,
+            nakshatra: chart.moon_summary.nakshatra_en,
+            chartData: payload as unknown as object
+          }
+        });
+        savedId = saved.id;
+      }
     }
 
     res.json({ ...payload, savedId });
@@ -104,6 +130,20 @@ kundliRouter.post('/kundli', async (req: Request, res: Response) => {
     const msg = err instanceof Error ? err.message : 'Kundli calculation failed';
     res.status(400).json({ error: msg });
   }
+});
+
+kundliRouter.delete('/kundli/:id', async (req: Request, res: Response) => {
+  if (!isExpertOrStaff(req)) {
+    res.status(401).json({ error: 'Expert or Admin login required' });
+    return;
+  }
+  const id = Number(req.params.id);
+  if (!id || Number.isNaN(id)) {
+    res.status(400).json({ error: 'Invalid Kundli ID' });
+    return;
+  }
+  await prisma.savedKundli.delete({ where: { id } }).catch(() => null);
+  res.json({ ok: true });
 });
 
 kundliRouter.post('/kundli/reading', async (req: Request, res: Response) => {

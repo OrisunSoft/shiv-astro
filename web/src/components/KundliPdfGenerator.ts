@@ -33,7 +33,7 @@ function drawWatermark(
   if (!logo) return;
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const wmW = 135;
+  const wmW = 125;
   const wmH = wmW * (logo.height / logo.width);
   const x = (pageW - wmW) / 2;
   const y = (pageH - wmH) / 2;
@@ -41,13 +41,12 @@ function drawWatermark(
     const GState = (doc as unknown as { GState?: new (opts: { opacity: number }) => unknown }).GState;
     if (GState && typeof (doc as unknown as { saveGraphicsState?: () => void }).saveGraphicsState === 'function') {
       (doc as unknown as { saveGraphicsState: () => void }).saveGraphicsState();
-      (doc as unknown as { setGState: (gs: unknown) => void }).setGState(new GState({ opacity: 0.08 }));
+      (doc as unknown as { setGState: (gs: unknown) => void }).setGState(new GState({ opacity: 0.035 }));
       doc.addImage(logo.dataUrl, 'PNG', x, y, wmW, wmH);
       (doc as unknown as { restoreGraphicsState: () => void }).restoreGraphicsState();
-      return;
     }
   } catch {
-    // fallback without opacity
+    // skip if GState unsupported so text stays clean
   }
 }
 
@@ -61,17 +60,15 @@ function drawNorthChartPdf(
   size: number
 ) {
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(30, 26, 90);
-  doc.text(title, x + size / 2, y - 3, { align: 'center' });
+  doc.text(title, x + size / 2, y - 2.5, { align: 'center' });
 
   doc.setDrawColor(201, 162, 74);
-  doc.setLineWidth(0.6);
+  doc.setLineWidth(0.55);
   doc.rect(x, y, size, size);
-  // Diagonals
   doc.line(x, y, x + size, y + size);
   doc.line(x + size, y, x, y + size);
-  // Inner diamond
   doc.line(x + size / 2, y, x + size, y + size / 2);
   doc.line(x + size, y + size / 2, x + size / 2, y + size);
   doc.line(x + size / 2, y + size, x, y + size / 2);
@@ -98,7 +95,7 @@ function drawNorthChartPdf(
     if (!h || !pos) continue;
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7);
     doc.setTextColor(155, 103, 24);
     doc.text(String(h.sign), x + pos.r[0] * size, y + pos.r[1] * size, { align: 'center' });
 
@@ -110,15 +107,91 @@ function drawNorthChartPdf(
 
     if (tokens.length > 0) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(tokens.length > 3 ? 6.5 : 7.5);
+      doc.setFontSize(tokens.length > 3 ? 6.2 : 7.2);
       doc.setTextColor(30, 36, 51);
-      const line1 = tokens.slice(0, 2).join(' ');
-      const line2 = tokens.slice(2, 4).join(' ');
-      const line3 = tokens.slice(4).join(' ');
-      const lines = [line1, line2, line3].filter(Boolean);
+      const lines = [tokens.slice(0, 2).join(' '), tokens.slice(2, 4).join(' '), tokens.slice(4).join(' ')].filter(Boolean);
       const baseY = y + pos.p[1] * size - ((lines.length - 1) * 3) / 2;
       lines.forEach((ln, idx) => {
-        doc.text(ln, x + pos.p[0] * size, baseY + idx * 3.5, { align: 'center' });
+        doc.text(ln, x + pos.p[0] * size, baseY + idx * 3.4, { align: 'center' });
+      });
+    }
+  }
+}
+
+const SOUTH_CELLS: Record<number, { col: number; row: number }> = {
+  12: { col: 0, row: 0 },
+  1: { col: 1, row: 0 },
+  2: { col: 2, row: 0 },
+  3: { col: 3, row: 0 },
+  4: { col: 3, row: 1 },
+  5: { col: 3, row: 2 },
+  6: { col: 3, row: 3 },
+  7: { col: 2, row: 3 },
+  8: { col: 1, row: 3 },
+  9: { col: 0, row: 3 },
+  10: { col: 0, row: 2 },
+  11: { col: 0, row: 1 }
+};
+
+function drawSouthChartPdf(
+  doc: jsPDF,
+  title: string,
+  centerLabel: string,
+  lagnaSign: number,
+  houses: KundliHouse[],
+  planets: KundliPlanet[],
+  x: number,
+  y: number,
+  size: number
+) {
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(30, 26, 90);
+  doc.text(title, x + size / 2, y - 2.5, { align: 'center' });
+
+  const cell = size / 4;
+  doc.setDrawColor(201, 162, 74);
+  doc.setLineWidth(0.55);
+  doc.rect(x, y, size, size);
+  doc.rect(x + cell, y + cell, cell * 2, cell * 2);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(30, 26, 90);
+  doc.text(centerLabel, x + size / 2, y + size / 2 - 1, { align: 'center' });
+  doc.setFontSize(7);
+  doc.setTextColor(155, 103, 24);
+  doc.text(`Lagna: Sign ${lagnaSign}`, x + size / 2, y + size / 2 + 4, { align: 'center' });
+
+  for (const h of houses) {
+    const pos = SOUTH_CELLS[h.sign];
+    if (!pos) continue;
+    const cx = x + pos.col * cell;
+    const cy = y + pos.row * cell;
+    doc.setDrawColor(201, 162, 74);
+    doc.rect(cx, cy, cell, cell);
+    if (h.sign === lagnaSign) {
+      doc.line(cx, cy + 4.5, cx + 4.5, cy);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(155, 103, 24);
+    doc.text(`${h.sign} (H${h.house})`, cx + 1.5, cy + 4);
+
+    const tokens = h.planets.map((id) => {
+      const p = planets.find((pl) => pl.id === id);
+      if (!p) return id.slice(0, 2);
+      return p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? `${p.abbr_en}(R)` : p.abbr_en;
+    });
+    if (tokens.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(tokens.length > 4 ? 6 : 6.8);
+      doc.setTextColor(30, 36, 51);
+      const lines = [tokens.slice(0, 2).join(' '), tokens.slice(2, 4).join(' '), tokens.slice(4).join(' ')].filter(Boolean);
+      const baseY = cy + cell / 2 + 1.5 - ((lines.length - 1) * 3) / 2;
+      lines.forEach((ln, idx) => {
+        doc.text(ln, cx + cell / 2, baseY + idx * 3.2, { align: 'center' });
       });
     }
   }
@@ -128,67 +201,67 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const logo = await fetchLogoDataUrl('/assets/logo-en.png');
 
-  // Page 1 Watermark
+  // Page 1: Very Light Watermark
   drawWatermark(doc, logo);
 
   // Header Banner
   doc.setFillColor(255, 252, 245);
-  doc.rect(10, 8, 190, 24, 'F');
+  doc.rect(10, 8, 190, 23, 'F');
   doc.setDrawColor(201, 162, 74);
   doc.setLineWidth(0.5);
-  doc.rect(10, 8, 190, 24);
+  doc.rect(10, 8, 190, 23);
 
   if (logo) {
-    const lh = 14;
+    const lh = 13.5;
     const lw = lh * (logo.width / logo.height);
-    doc.addImage(logo.dataUrl, 'PNG', 14, 13, lw, lh);
+    doc.addImage(logo.dataUrl, 'PNG', 14, 12.8, lw, lh);
   }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(30, 26, 90);
-  doc.text('VEDIC JANAM KUNDLI REPORT', 196, 16, { align: 'right' });
+  doc.text('VEDIC JANAM KUNDLI REPORT', 196, 15.5, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(80, 80, 100);
-  doc.text('Shiv Astro Group • 13+ Years Experience (Since 2014)', 196, 21.5, { align: 'right' });
+  doc.text('Shiv Astro Group • 13+ Years Experience (Since 2014)', 196, 20.8, { align: 'right' });
   doc.text(
     expertName ? `Prepared by: ${expertName}` : 'Acharya Rajkumar Gaur • www.myshivastrogruop.in',
     196,
-    26.5,
+    25.8,
     { align: 'right' }
   );
 
   // Birth Details & Summary Box
   doc.setFillColor(250, 248, 245);
-  doc.rect(10, 36, 190, 26, 'F');
+  doc.rect(10, 34, 190, 25, 'F');
   doc.setDrawColor(201, 162, 74);
-  doc.rect(10, 36, 190, 26);
+  doc.rect(10, 34, 190, 25);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(30, 26, 90);
-  doc.text(`Name: ${data.meta.name}`, 14, 42.5);
+  doc.text(`Name: ${data.meta.name}`, 14, 40.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.text(`DOB: ${data.meta.date_of_birth}   Time: ${data.meta.time_of_birth}${data.meta.unknown_time ? ' (Approx)' : ''}`, 14, 48);
-  doc.text(`Place: ${data.meta.city} (${data.meta.latitude.toFixed(2)}, ${data.meta.longitude.toFixed(2)} | ${data.meta.timezone_iana})`, 14, 53.5);
-  doc.text(`Ayanamsa: Lahiri (${data.meta.ayanamsa_degree.toFixed(2)} deg)`, 14, 59);
+  doc.text(`DOB: ${data.meta.date_of_birth}   Time: ${data.meta.time_of_birth}${data.meta.unknown_time ? ' (Approx)' : ''}`, 14, 45.8);
+  doc.text(`Place: ${data.meta.city} (${data.meta.latitude.toFixed(2)}, ${data.meta.longitude.toFixed(2)} | ${data.meta.timezone_iana})`, 14, 51.1);
+  doc.text(`Ayanamsa: Lahiri (${data.meta.ayanamsa_degree.toFixed(2)} deg)`, 14, 56.4);
 
   doc.setFont('helvetica', 'bold');
-  doc.text(`Lagna: ${data.lagna.sign_en} (${data.lagna.dms})`, 125, 42.5);
-  doc.text(`Moon Rashi: ${data.moon_summary.sign_en}`, 125, 48);
-  doc.text(`Nakshatra: ${data.moon_summary.nakshatra_en} (Pada ${data.moon_summary.pada})`, 125, 53.5);
+  doc.text(`Lagna: ${data.lagna.sign_en} (${data.lagna.dms})`, 124, 40.5);
+  doc.text(`Moon Rashi: ${data.moon_summary.sign_en}`, 124, 45.8);
+  doc.text(`Nakshatra: ${data.moon_summary.nakshatra_en} (Pada ${data.moon_summary.pada})`, 124, 51.1);
   const maha = data.vimshottari_dasha.current_mahadasha;
   const antar = data.vimshottari_dasha.current_antardasha;
-  doc.text(`Current Dasha: ${maha?.lord_en || '-'} / ${antar?.lord_en || '-'}`, 125, 59);
+  doc.text(`Current Dasha: ${maha?.lord_en || '-'} / ${antar?.lord_en || '-'}`, 124, 56.4);
 
-  // D1 & D9 Charts Side by Side
-  drawNorthChartPdf(doc, 'Lagna Chart (D1)', data.houses, data.planets, 16, 72, 78);
-  drawNorthChartPdf(doc, 'Navamsa Chart (D9)', data.d9_chart.houses, data.planets, 114, 72, 78);
+  // Page 1 Charts: Lagna (D1) Uttar Bharat & Dakshin Bharat
+  drawNorthChartPdf(doc, 'Lagna D1 - Uttar Bharat (North)', data.houses, data.planets, 16, 67, 76);
+  drawSouthChartPdf(doc, 'Lagna D1 - Dakshin Bharat (South)', 'Lagna D1', data.lagna.sign, data.houses, data.planets, 114, 67, 76);
 
   // Planetary Positions Table
-  let y = 160;
+  let y = 152;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(30, 26, 90);
@@ -232,7 +305,6 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
     y += 6.5;
   });
 
-  // Footer on Page 1
   doc.setFontSize(7.5);
   doc.setTextColor(110, 110, 120);
   doc.text(
@@ -242,16 +314,20 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
     { align: 'center' }
   );
 
-  // Page 2: Vimshottari Dasha + Summary
+  // Page 2: Navamsa (D9) Uttar & Dakshin Bharat + Vimshottari Dasha
   doc.addPage();
   drawWatermark(doc, logo);
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(30, 26, 90);
-  doc.text('Vimshottari Mahadasha Timeline (120 Years)', 10, 18);
+  drawNorthChartPdf(doc, 'Navamsa D9 - Uttar Bharat (North)', data.d9_chart.houses, data.planets, 16, 18, 72);
+  drawSouthChartPdf(doc, 'Navamsa D9 - Dakshin Bharat (South)', 'Navamsa D9', data.d9_chart.lagna_sign, data.d9_chart.houses, data.planets, 114, 18, 72);
 
-  let dy = 23;
+  let dy = 100;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(30, 26, 90);
+  doc.text('Vimshottari Mahadasha Timeline (120 Years)', 10, dy);
+  dy += 4;
+
   doc.setFillColor(30, 26, 90);
   doc.rect(10, dy, 190, 7, 'F');
   doc.setTextColor(255, 255, 255);
@@ -266,34 +342,33 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   data.vimshottari_dasha.timeline.forEach((m, idx) => {
     if (m.is_current) {
       doc.setFillColor(253, 245, 220);
-      doc.rect(10, dy, 190, 7, 'F');
+      doc.rect(10, dy, 190, 6.8, 'F');
       doc.setFont('helvetica', 'bold');
     } else {
       if (idx % 2 === 1) {
         doc.setFillColor(250, 248, 245);
-        doc.rect(10, dy, 190, 7, 'F');
+        doc.rect(10, dy, 190, 6.8, 'F');
       }
       doc.setFont('helvetica', 'normal');
     }
     doc.setDrawColor(230, 220, 195);
-    doc.rect(10, dy, 190, 7);
+    doc.rect(10, dy, 190, 6.8);
     doc.setTextColor(30, 36, 51);
-    doc.text(`${m.lord_en}${m.is_current ? ' (Active)' : ''}`, 14, dy + 4.8);
-    doc.text(m.start, 75, dy + 4.8);
-    doc.text(m.end, 120, dy + 4.8);
-    doc.text(`${m.years} yrs`, 168, dy + 4.8);
-    dy += 7;
+    doc.text(`${m.lord_en}${m.is_current ? ' (Active)' : ''}`, 14, dy + 4.6);
+    doc.text(m.start, 75, dy + 4.6);
+    doc.text(m.end, 120, dy + 4.6);
+    doc.text(`${m.years} yrs`, 168, dy + 4.6);
+    dy += 6.8;
   });
 
-  // Astrological Notes Summary (ASCII safe)
-  dy += 10;
+  dy += 8;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(30, 26, 90);
   doc.text('Vedic Chart Summary', 10, dy);
   dy += 6;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(45, 50, 65);
   const summaryLines = [
     `1. Ascendant (Lagna): ${data.lagna.sign_en} at ${data.lagna.dms}, ruled by ${data.lagna.lord_en}.`,
@@ -305,7 +380,7 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   summaryLines.forEach((line) => {
     const wrapped = doc.splitTextToSize(line, 186) as string[];
     doc.text(wrapped, 12, dy);
-    dy += wrapped.length * 5.2 + 2;
+    dy += wrapped.length * 4.8 + 1.5;
   });
 
   doc.setFontSize(7.5);

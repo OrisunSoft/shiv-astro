@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import { adminFetch } from '@/lib/adminApi';
 import { AdminBookings, AdminDashboard, AdminMessages } from '@/components/admin/AdminDashboardAndBookings';
 import { AdminBooks, AdminExperts, AdminProducts } from '@/components/admin/AdminCatalogModules';
 import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, AdminUsers } from '@/components/admin/AdminContentAndSettings';
 import { AdminEvents } from '@/components/admin/AdminEvents';
+import { AdminKundlis } from '@/components/admin/AdminKundlis';
 import { ExpertPortalContent } from '@/components/ExpertPortalContent';
 
 interface AdminUser {
@@ -22,6 +24,7 @@ type TabKey =
   | 'bookings'
   | 'experts'
   | 'events'
+  | 'kundlis'
   | 'books'
   | 'products'
   | 'orders'
@@ -37,6 +40,7 @@ const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = 
   bookings: { en: 'Bookings', hi: 'बुकिंग्स' },
   experts: { en: 'Experts', hi: 'विशेषज्ञ' },
   events: { en: 'Events', hi: 'कार्यक्रम' },
+  kundlis: { en: 'Kundlis', hi: 'निर्मित कुंडलियाँ' },
   books: { en: 'Books', hi: 'पुस्तकें' },
   products: { en: 'Products', hi: 'उत्पाद (रत्न)' },
   orders: { en: 'Orders', hi: 'ऑर्डर', adminOnly: true },
@@ -56,6 +60,7 @@ export default function AdminPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
@@ -133,13 +138,23 @@ export default function AdminPage() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">{lang === 'hi' ? 'पासवर्ड' : 'Password'}</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2.5 text-sm"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2.5 pr-10 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-navy/65 hover:text-navy"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
           <button type="submit" className="gold-btn w-full py-3 rounded-full text-sm">
             {lang === 'hi' ? 'लॉगिन करें' : 'Sign In'}
@@ -271,6 +286,7 @@ export default function AdminPage() {
           {tab === 'bookings' && <AdminBookings lang={lang} />}
           {tab === 'experts' && <AdminExperts lang={lang} />}
           {tab === 'events' && <AdminEvents lang={lang} />}
+          {tab === 'kundlis' && <AdminKundlis lang={lang} />}
           {tab === 'books' && <AdminBooks lang={lang} />}
           {tab === 'products' && <AdminProducts lang={lang} />}
           {tab === 'orders' && user.role === 'ADMIN' && <AdminOrders lang={lang} />}
