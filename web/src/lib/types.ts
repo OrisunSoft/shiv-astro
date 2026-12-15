@@ -67,6 +67,75 @@ export interface KundliPlanet {
   is_retrograde: boolean;
   is_combust: boolean;
   dignity: 'Exalted' | 'Debilitated' | 'Own' | 'Neutral';
+  relation_en?: string;
+  relation_hi?: string;
+}
+
+export interface KundliAvakahada {
+  rashi_en: string;
+  rashi_hi: string;
+  rashi_lord_en: string;
+  rashi_lord_hi: string;
+  nakshatra_en: string;
+  nakshatra_hi: string;
+  pada: number;
+  nama_akshara: string;
+  all_padas_akshara: string[];
+  gana_en: string;
+  gana_hi: string;
+  nadi_en: string;
+  nadi_hi: string;
+  varna_en: string;
+  varna_hi: string;
+  yoni_en: string;
+  yoni_hi: string;
+}
+
+export interface KundliKaraka {
+  karak_en: string;
+  karak_hi: string;
+  sthir_en: string;
+  sthir_hi: string;
+  chara_en: string;
+  chara_hi: string;
+  chara_deg: string;
+}
+
+export interface KundliAvastha {
+  planet_en: string;
+  planet_hi: string;
+  jagrat_en: string;
+  jagrat_hi: string;
+  baladi_en: string;
+  baladi_hi: string;
+  deeptadi_en: string;
+  deeptadi_hi: string;
+}
+
+export interface KundliTransit {
+  id: string;
+  name_en: string;
+  name_hi: string;
+  sign: number;
+  sign_en: string;
+  sign_hi: string;
+  house_from_moon: number;
+  house_from_lagna: number;
+  degree_in_sign: number;
+  dms: string;
+  is_retrograde: boolean;
+  effect_en: string;
+  effect_hi: string;
+}
+
+export interface KundliReportTile {
+  key: string;
+  title_en: string;
+  title_hi: string;
+  summary_en: string;
+  summary_hi: string;
+  points_en: string[];
+  points_hi: string[];
 }
 
 export interface KundliHouse {
@@ -100,6 +169,7 @@ export interface KundliMahadasha {
 export interface KundliResponse {
   meta: {
     name: string;
+    gender?: 'male' | 'female' | 'other';
     date_of_birth: string;
     time_of_birth: string;
     utc_iso: string;
@@ -146,10 +216,36 @@ export interface KundliResponse {
     birth_lord_en: string;
     birth_lord_hi: string;
     balance_years: number;
+    balance_str_en?: string;
+    balance_str_hi?: string;
     current_mahadasha: { lord_en: string; lord_hi: string; start: string; end: string; progress_pct: number } | null;
     current_antardasha: { lord_en: string; lord_hi: string; start: string; end: string } | null;
     timeline: KundliMahadasha[];
   };
+  avakahada?: KundliAvakahada;
+  karakas?: KundliKaraka[];
+  avasthas?: KundliAvastha[];
+  mangal_dosha?: {
+    has_dosha: boolean;
+    severity_en: string;
+    severity_hi: string;
+    mars_house_lagna: number;
+    mars_house_moon: number;
+    cancelled: boolean;
+    summary_en: string;
+    summary_hi: string;
+  };
+  sade_sati?: {
+    in_sade_sati: boolean;
+    phase_en: string;
+    phase_hi: string;
+    saturn_sign_en: string;
+    saturn_sign_hi: string;
+    summary_en: string;
+    summary_hi: string;
+  };
+  transits?: KundliTransit[];
+  reports?: Record<string, KundliReportTile>;
   reading: string;
   savedId?: number | null;
 }

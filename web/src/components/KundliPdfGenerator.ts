@@ -64,7 +64,7 @@ function drawNorthChartPdf(
   doc.setTextColor(30, 26, 90);
   doc.text(title, x + size / 2, y - 2.5, { align: 'center' });
 
-  doc.setDrawColor(201, 162, 74);
+  doc.setDrawColor(234, 88, 12);
   doc.setLineWidth(0.55);
   doc.rect(x, y, size, size);
   doc.line(x, y, x + size, y + size);
@@ -102,7 +102,8 @@ function drawNorthChartPdf(
     const tokens = h.planets.map((id) => {
       const p = planets.find((pl) => pl.id === id);
       if (!p) return id.slice(0, 2);
-      return p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? `${p.abbr_en}(R)` : p.abbr_en;
+      const deg = String(Math.floor(p.degree_in_sign)).padStart(2, '0');
+      return p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? `${p.abbr_en}${deg}(R)` : `${p.abbr_en}${deg}`;
     });
 
     if (tokens.length > 0) {
@@ -150,7 +151,7 @@ function drawSouthChartPdf(
   doc.text(title, x + size / 2, y - 2.5, { align: 'center' });
 
   const cell = size / 4;
-  doc.setDrawColor(201, 162, 74);
+  doc.setDrawColor(234, 88, 12);
   doc.setLineWidth(0.55);
   doc.rect(x, y, size, size);
   doc.rect(x + cell, y + cell, cell * 2, cell * 2);
@@ -168,7 +169,7 @@ function drawSouthChartPdf(
     if (!pos) continue;
     const cx = x + pos.col * cell;
     const cy = y + pos.row * cell;
-    doc.setDrawColor(201, 162, 74);
+    doc.setDrawColor(234, 88, 12);
     doc.rect(cx, cy, cell, cell);
     if (h.sign === lagnaSign) {
       doc.line(cx, cy + 4.5, cx + 4.5, cy);
@@ -182,7 +183,8 @@ function drawSouthChartPdf(
     const tokens = h.planets.map((id) => {
       const p = planets.find((pl) => pl.id === id);
       if (!p) return id.slice(0, 2);
-      return p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? `${p.abbr_en}(R)` : p.abbr_en;
+      const deg = String(Math.floor(p.degree_in_sign)).padStart(2, '0');
+      return p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? `${p.abbr_en}${deg}(R)` : `${p.abbr_en}${deg}`;
     });
     if (tokens.length > 0) {
       doc.setFont('helvetica', 'bold');
@@ -241,12 +243,13 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(30, 26, 90);
-  doc.text(`Name: ${data.meta.name}`, 14, 40.5);
+  const gLabel = data.meta.gender ? ` (${data.meta.gender.toUpperCase()})` : '';
+  doc.text(`Name: ${data.meta.name}${gLabel}`, 14, 40.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.text(`DOB: ${data.meta.date_of_birth}   Time: ${data.meta.time_of_birth}${data.meta.unknown_time ? ' (Approx)' : ''}`, 14, 45.8);
   doc.text(`Place: ${data.meta.city} (${data.meta.latitude.toFixed(2)}, ${data.meta.longitude.toFixed(2)} | ${data.meta.timezone_iana})`, 14, 51.1);
-  doc.text(`Ayanamsa: Lahiri (${data.meta.ayanamsa_degree.toFixed(2)} deg)`, 14, 56.4);
+  doc.text(`Ayanamsa: Lahiri (${data.meta.ayanamsa_degree.toFixed(2)} deg)  |  Nama Akshara: ${data.avakahada?.nama_akshara?.replace(/[^\x00-\x7F]/g, '').trim() || '-'}`, 14, 56.4);
 
   doc.setFont('helvetica', 'bold');
   doc.text(`Lagna: ${data.lagna.sign_en} (${data.lagna.dms})`, 124, 40.5);
@@ -254,7 +257,7 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   doc.text(`Nakshatra: ${data.moon_summary.nakshatra_en} (Pada ${data.moon_summary.pada})`, 124, 51.1);
   const maha = data.vimshottari_dasha.current_mahadasha;
   const antar = data.vimshottari_dasha.current_antardasha;
-  doc.text(`Current Dasha: ${maha?.lord_en || '-'} / ${antar?.lord_en || '-'}`, 124, 56.4);
+  doc.text(`Dasha: ${maha?.lord_en || '-'} / ${antar?.lord_en || '-'}`, 124, 56.4);
 
   // Page 1 Charts: Lagna (D1) Uttar Bharat & Dakshin Bharat
   drawNorthChartPdf(doc, 'Lagna D1 - Uttar Bharat (North)', data.houses, data.planets, 16, 67, 76);
@@ -271,13 +274,14 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   doc.setFillColor(30, 26, 90);
   doc.rect(10, y, 190, 7, 'F');
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   doc.text('Planet', 13, y + 4.8);
-  doc.text('Sign', 42, y + 4.8);
-  doc.text('Degree', 75, y + 4.8);
-  doc.text('House', 105, y + 4.8);
-  doc.text('Nakshatra (Pada)', 125, y + 4.8);
-  doc.text('Status', 173, y + 4.8);
+  doc.text('Sign', 38, y + 4.8);
+  doc.text('Degree', 66, y + 4.8);
+  doc.text('House', 94, y + 4.8);
+  doc.text('Nakshatra (Pada)', 112, y + 4.8);
+  doc.text('Relation', 155, y + 4.8);
+  doc.text('Status', 180, y + 4.8);
   y += 7;
 
   doc.setFont('helvetica', 'normal');
@@ -290,10 +294,11 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
     doc.rect(10, y, 190, 6.5);
     doc.setTextColor(30, 36, 51);
     doc.text(p.name_en, 13, y + 4.5);
-    doc.text(p.sign_en, 42, y + 4.5);
-    doc.text(p.dms, 75, y + 4.5);
-    doc.text(String(p.house), 108, y + 4.5);
-    doc.text(`${p.nakshatra_en} (${p.pada})`, 125, y + 4.5);
+    doc.text(p.sign_en, 38, y + 4.5);
+    doc.text(p.dms, 66, y + 4.5);
+    doc.text(String(p.house), 98, y + 4.5);
+    doc.text(`${p.nakshatra_en} (${p.pada})`, 112, y + 4.5);
+    doc.text(p.relation_en || p.dignity, 155, y + 4.5);
     const flags = [
       p.is_retrograde ? 'R' : '',
       p.is_combust ? 'C' : '',
@@ -301,7 +306,7 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
     ]
       .filter(Boolean)
       .join(', ');
-    doc.text(flags || '-', 173, y + 4.5);
+    doc.text(flags || '-', 180, y + 4.5);
     y += 6.5;
   });
 
@@ -325,7 +330,8 @@ export async function downloadKundliPdf(data: KundliResponse, expertName?: strin
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(30, 26, 90);
-  doc.text('Vimshottari Mahadasha Timeline (120 Years)', 10, dy);
+  const balTxt = data.vimshottari_dasha.balance_str_en ? `  (Balance: ${data.vimshottari_dasha.balance_str_en})` : '';
+  doc.text(`Vimshottari Mahadasha Timeline${balTxt}`, 10, dy);
   dy += 4;
 
   doc.setFillColor(30, 26, 90);

@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   title: 'ShivAstro – Celestial Astrology | शिव एस्ट्रो – दिव्य ज्योतिष',
   description:
     'Authentic Vedic Jyotish consultations, Kundli analysis, sacred books, and lab-certified gemstones.',
+  manifest: '/manifest.webmanifest',
   icons: {
     icon: '/favicon.svg'
   }

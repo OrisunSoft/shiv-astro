@@ -11,6 +11,7 @@ import {
 import { HeroSection } from '@/components/HeroSection';
 import { Heading } from '@/components/Heading';
 import { AcharyaBannerSection, ServicesSection } from '@/components/ServicesAndBanner';
+import { MobileAppExtensionBanner } from '@/components/MobileAppExtensionBanner';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -216,6 +217,9 @@ export default async function HomePage({ params: { locale } }: { params: { local
           </div>
         )}
       </section>
+
+      {/* 5b. Mobile App & Browser Extension Download (Middle of Home Page) */}
+      <MobileAppExtensionBanner locale={locale} />
 
       {/* 6. How It Works (Pista Green calm section) */}
       <section className="py-9 sm:py-12 bg-pista/70 border-y border-pista-deep/15">

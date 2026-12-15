@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Sparkles, MapPin, Calendar, Clock, ChevronDown, ChevronRight, AlertCircle, BookOpenCheck, Download } from 'lucide-react';
+import { Sparkles, MapPin, Calendar, Clock, ChevronDown, ChevronRight, AlertCircle, BookOpenCheck, Download, User, FileText, Compass, Heart, ShieldAlert, Baby, Sun, Orbit, Layers, X } from 'lucide-react';
 import { API_URL } from '@/lib/api';
 import { KundliResponse } from '@/lib/types';
 import { KundliSvgChart } from './KundliSvgChart';
@@ -33,6 +33,7 @@ export function KundliWorkspace({
   const isHi = locale === 'hi';
 
   const [name, setName] = useState(isHi ? 'आरव शर्मा' : 'Aarav Sharma');
+  const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [dob, setDob] = useState('1995-05-15');
   const [tob, setTob] = useState('06:30:00');
   const [unknownTime, setUnknownTime] = useState(false);
@@ -58,6 +59,7 @@ export function KundliWorkspace({
   const [chartTab, setChartTab] = useState<'d1' | 'd9' | 'chandra'>('d1');
   const [detailTab, setDetailTab] = useState<'planets' | 'dasha' | 'reading'>('planets');
   const [expandedMaha, setExpandedMaha] = useState<string | null>(null);
+  const [activeReportKey, setActiveReportKey] = useState<string | null>(null);
 
   const generateKundli = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -70,6 +72,7 @@ export function KundliWorkspace({
         credentials: 'include',
         body: JSON.stringify({
           name: name || 'User',
+          gender,
           date_of_birth: dob,
           time_of_birth: tob,
           city: selectedCity ? selectedCity.city : cityQuery.trim(),
@@ -288,7 +291,7 @@ export function KundliWorkspace({
           </div>
 
           <form onSubmit={generateKundli} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 {isHi ? 'जातक का नाम' : 'Full Name'}
               </label>
@@ -297,8 +300,24 @@ export function KundliWorkspace({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#C88A2E]/40 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#C88A2E]"
+                className="w-full px-3 py-2.5 rounded-xl border border-[#C88A2E]/40 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#C88A2E]"
               />
+            </div>
+
+            <div className="lg:col-span-2">
+              <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
+                <User className="w-3.5 h-3.5 text-[#C88A2E]" />
+                {isHi ? 'लिंग' : 'Gender'}
+              </label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#C88A2E]/40 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#C88A2E]"
+              >
+                <option value="male">{isHi ? 'पुरुष (Male)' : 'Male'}</option>
+                <option value="female">{isHi ? 'महिला (Female)' : 'Female'}</option>
+                <option value="other">{isHi ? 'अन्य (Other)' : 'Other'}</option>
+              </select>
             </div>
 
             <div className="lg:col-span-2">
@@ -330,10 +349,10 @@ export function KundliWorkspace({
               />
             </div>
 
-            <div className="lg:col-span-3 relative">
+            <div className="lg:col-span-2 relative">
               <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-[#C88A2E]" />
-                {isHi ? 'जन्म स्थान (शहर)' : 'Birth City'}
+                {isHi ? 'जन्म स्थान (शहर/तहसील)' : 'City / Tehsil'}
               </label>
               <input
                 type="text"
@@ -575,51 +594,55 @@ export function KundliWorkspace({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm border-collapse">
                       <thead>
-                        <tr className="border-b border-[#C88A2E]/30 text-slate-600">
-                          <th className="py-2.5 pr-3 font-semibold">{isHi ? 'ग्रह' : 'Planet'}</th>
-                          <th className="py-2.5 pr-3 font-semibold">{isHi ? 'राशि' : 'Sign'}</th>
-                          <th className="py-2.5 pr-3 font-semibold">{isHi ? 'अंश' : 'Degree'}</th>
-                          <th className="py-2.5 pr-3 font-semibold">{isHi ? 'नक्षत्र / चरण' : 'Nakshatra / Pada'}</th>
-                          <th className="py-2.5 pr-3 font-semibold">{isHi ? 'भाव' : 'House'}</th>
-                          <th className="py-2.5 font-semibold">{isHi ? 'अवस्था' : 'Status'}</th>
+                        <tr className="border-b border-[#EA580C]/30 bg-amber-50/70 text-[#9B6718]">
+                          <th className="py-2.5 px-2 font-bold">{isHi ? 'ग्रह' : 'Planets'}</th>
+                          <th className="py-2.5 px-1.5 font-bold text-center">{isHi ? 'अस्त' : 'C'}</th>
+                          <th className="py-2.5 px-1.5 font-bold text-center">{isHi ? 'व/मा' : 'R'}</th>
+                          <th className="py-2.5 px-2 font-bold">{isHi ? 'राशि' : 'Rashi'}</th>
+                          <th className="py-2.5 px-2 font-bold">{isHi ? 'अंश' : 'Longitude'}</th>
+                          <th className="py-2.5 px-2 font-bold">{isHi ? 'नक्षत्र' : 'Nakshatra'}</th>
+                          <th className="py-2.5 px-1.5 font-bold text-center">{isHi ? 'चरण' : 'Pada'}</th>
+                          <th className="py-2.5 px-2 font-bold">{isHi ? 'संबंध' : 'Relation'}</th>
                         </tr>
                       </thead>
                       <tbody>
+                        <tr className="border-b border-slate-100 bg-[#FAF8F5]/60">
+                          <td className="py-2 px-2 font-bold text-[#1E2433]">{isHi ? 'लग्न' : 'Asc'}</td>
+                          <td className="py-2 px-1.5 text-center text-slate-400">-</td>
+                          <td className="py-2 px-1.5 text-center text-slate-400">-</td>
+                          <td className="py-2 px-2">{isHi ? data.lagna.sign_hi : data.lagna.sign_en}</td>
+                          <td className="py-2 px-2 font-mono text-xs">{data.lagna.dms}</td>
+                          <td className="py-2 px-2">{isHi ? data.lagna.nakshatra_hi : data.lagna.nakshatra_en}</td>
+                          <td className="py-2 px-1.5 text-center">{data.lagna.pada}</td>
+                          <td className="py-2 px-2 text-slate-500 text-xs">{isHi ? 'लग्नेश' : 'Lagna'}</td>
+                        </tr>
                         {data.planets.map((p) => (
                           <tr key={p.id} className="border-b border-slate-100 last:border-0 hover:bg-[#FAF8F5]">
-                            <td className="py-2.5 pr-3 font-semibold text-[#1E2433]">
+                            <td className="py-2 px-2 font-semibold text-[#1E2433]">
                               {isHi ? p.name_hi : p.name_en}
                             </td>
-                            <td className="py-2.5 pr-3">{isHi ? p.sign_hi : p.sign_en}</td>
-                            <td className="py-2.5 pr-3 font-mono text-xs">{p.dms}</td>
-                            <td className="py-2.5 pr-3">
-                              {isHi ? p.nakshatra_hi : p.nakshatra_en}{' '}
-                              <span className="text-slate-500">({p.pada})</span>
+                            <td className="py-2 px-1.5 text-center font-bold text-rose-700">
+                              {p.is_combust ? 'C' : ''}
                             </td>
-                            <td className="py-2.5 pr-3 font-semibold">{p.house}</td>
-                            <td className="py-2.5">
-                              <div className="flex flex-wrap gap-1">
-                                {p.is_retrograde && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
-                                    R
-                                  </span>
-                                )}
-                                {p.is_combust && (
-                                  <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
-                                    C
-                                  </span>
-                                )}
-                                {p.dignity === 'Exalted' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                                    Ex
-                                  </span>
-                                )}
-                                {p.dignity === 'Debilitated' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">
-                                    Db
-                                  </span>
-                                )}
-                              </div>
+                            <td className="py-2 px-1.5 text-center font-semibold">
+                              {p.id === 'Rahu' || p.id === 'Ketu' ? '-' : p.is_retrograde ? (isHi ? 'व' : 'R') : (isHi ? 'मा' : 'D')}
+                            </td>
+                            <td className="py-2 px-2">{isHi ? p.sign_hi : p.sign_en}</td>
+                            <td className="py-2 px-2 font-mono text-xs">{p.dms}</td>
+                            <td className="py-2 px-2">{isHi ? p.nakshatra_hi : p.nakshatra_en}</td>
+                            <td className="py-2 px-1.5 text-center">{p.pada}</td>
+                            <td className="py-2 px-2">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  p.dignity === 'Exalted' || p.dignity === 'Own'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : p.dignity === 'Debilitated' || p.relation_en === 'Enemy'
+                                    ? 'bg-rose-50 text-rose-700'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {isHi ? p.relation_hi || p.dignity : p.relation_en || p.dignity}
+                              </span>
                             </td>
                           </tr>
                         ))}
@@ -630,40 +653,19 @@ export function KundliWorkspace({
 
                 {detailTab === 'dasha' && (
                   <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+                    {(data.vimshottari_dasha.balance_str_en || data.vimshottari_dasha.balance_str_hi) && (
+                      <div className="rounded-xl border border-[#EA580C]/30 bg-amber-50/70 px-4 py-2.5 text-center">
+                        <p className="text-[11px] uppercase tracking-wider font-semibold text-[#9B6718]">
+                          {isHi ? 'जन्म दशा शेष (Balance Of Dasha)' : 'Balance Of Dasha'}
+                        </p>
+                        <p className="text-sm font-bold text-[#1E2433] mt-0.5">
+                          {isHi ? data.vimshottari_dasha.balance_str_hi : data.vimshottari_dasha.balance_str_en}
+                        </p>
+                      </div>
+                    )}
                     {data.vimshottari_dasha.timeline.map((maha) => {
                       const isOpen = expandedMaha === maha.lord_en;
-                      if (!authChecked) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5] text-[#1E2433] text-sm">
-        {isHi ? 'सत्र की जांच हो रही है...' : 'Checking session...'}
-      </div>
-    );
-  }
-
-  if (!authorized) {
-    return (
-      <div className="min-h-[65vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
-        <div className="max-w-md w-full bg-pearl border border-[#C88A2E]/40 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-soft">
-          <Sparkles className="w-10 h-10 text-[#C88A2E] mx-auto" />
-          <h1 className="font-heading text-2xl font-bold text-[#1E2433]">
-            {isHi ? 'केवल विशेषज्ञ / एडमिन लॉगिन के लिए' : 'Expert / Staff Login Required'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600">
-            {isHi
-              ? 'जन्म कुंडली निर्माण एवं पीडीएफ डाउनलोड सुविधा केवल अधिकृत ज्योतिषाचार्य (Expert) लॉगिन के लिए उपलब्ध है।'
-              : 'Janam Kundli generation and watermarked PDF export are restricted to authorized Expert / Admin logins.'}
-          </p>
-          <div className="pt-2">
-            <Link href="/login" className="gold-btn py-2.5 px-6 rounded-full text-sm font-semibold inline-block">
-              {isHi ? 'विशेषज्ञ लॉगिन करें' : 'Expert Sign In'}
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+                      return (
                         <div
                           key={maha.lord_en}
                           className={`rounded-xl border ${
@@ -741,6 +743,202 @@ export function KundliWorkspace({
                 )}
               </div>
             </div>
+
+            {/* Auto-Calculated Rashi & Avakahada Strip */}
+            {data.avakahada && (
+              <div className="bg-pearl border border-[#EA580C]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="font-heading text-lg font-bold text-[#1E2433]">
+                    {isHi ? 'स्वतः गणना: जन्म राशि, नामाक्षर एवं अवकहड़ा चक्र' : 'Auto-Calculated Rashi, Nama Akshara & Avakahada'}
+                  </h3>
+                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-orange-50 text-[#EA580C] border border-orange-200">
+                    {isHi ? `प्रमुख नामाक्षर: ${data.avakahada.nama_akshara}` : `Nama Akshara: ${data.avakahada.nama_akshara}`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'जन्म राशि' : 'Moon Rashi'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.rashi_hi : data.avakahada.rashi_en}</strong>
+                  </div>
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'राशि स्वामी' : 'Rashi Lord'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.rashi_lord_hi : data.avakahada.rashi_lord_en}</strong>
+                  </div>
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'गण' : 'Gana'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.gana_hi : data.avakahada.gana_en}</strong>
+                  </div>
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'नाड़ी' : 'Nadi'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.nadi_hi : data.avakahada.nadi_en}</strong>
+                  </div>
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'वर्ण' : 'Varna'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.varna_hi : data.avakahada.varna_en}</strong>
+                  </div>
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#C88A2E]/20">
+                    <span className="text-slate-500 block">{isHi ? 'योनि' : 'Yoni'}</span>
+                    <strong className="text-[#1E2433]">{isHi ? data.avakahada.yoni_hi : data.avakahada.yoni_en}</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Karak & Avastha Tables (Side by Side) */}
+            {(data.karakas || data.avasthas) && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                {data.karakas && (
+                  <div className="lg:col-span-5 bg-pearl border border-[#C88A2E]/35 rounded-2xl p-4 sm:p-5 overflow-x-auto">
+                    <h3 className="font-heading text-lg font-bold text-[#9B6718] mb-3">
+                      {isHi ? 'कारक तालिका (स्थिर एवं चर)' : 'Karak (Sthir & Chara)'}
+                    </h3>
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#C88A2E]/30 bg-amber-50/70 text-[#9B6718]">
+                          <th className="py-2 px-2 font-bold">{isHi ? 'कारक' : 'Karak'}</th>
+                          <th className="py-2 px-2 font-bold">{isHi ? 'स्थिर' : 'Sthir'}</th>
+                          <th className="py-2 px-2 font-bold">{isHi ? 'चर' : 'Chara'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.karakas.map((k) => (
+                          <tr key={k.karak_en} className="border-b border-slate-100 last:border-0">
+                            <td className="py-2 px-2 font-semibold text-[#1E2433]">{isHi ? k.karak_hi : k.karak_en}</td>
+                            <td className="py-2 px-2">{isHi ? k.sthir_hi : k.sthir_en}</td>
+                            <td className="py-2 px-2 font-medium text-[#1D5FA6]">
+                              {isHi ? k.chara_hi : k.chara_en} <span className="text-[11px] text-slate-400">({k.chara_deg})</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {data.avasthas && (
+                  <div className="lg:col-span-7 bg-pearl border border-[#C88A2E]/35 rounded-2xl p-4 sm:p-5 overflow-x-auto">
+                    <h3 className="font-heading text-lg font-bold text-[#9B6718] mb-3">
+                      {isHi ? 'ग्रह अवस्था तालिका (जाग्रत, बलादि, दीप्तादि)' : 'Planetary Avastha (Jagrat, Baladi, Deeptadi)'}
+                    </h3>
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#C88A2E]/30 bg-amber-50/70 text-[#9B6718]">
+                          <th className="py-2 px-2 font-bold">{isHi ? 'ग्रह' : 'Planets'}</th>
+                          <th className="py-2 px-2 font-bold">{isHi ? 'जाग्रतादि' : 'Jagrat'}</th>
+                          <th className="py-2 px-2 font-bold">{isHi ? 'बलादि' : 'Baladi'}</th>
+                          <th className="py-2 px-2 font-bold">{isHi ? 'दीप्तादि' : 'Deeptadi'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.avasthas.map((a) => (
+                          <tr key={a.planet_en} className="border-b border-slate-100 last:border-0">
+                            <td className="py-2 px-2 font-semibold text-[#1E2433]">{isHi ? a.planet_hi : a.planet_en}</td>
+                            <td className="py-2 px-2">{isHi ? a.jagrat_hi : a.jagrat_en}</td>
+                            <td className="py-2 px-2">{isHi ? a.baladi_hi : a.baladi_en}</td>
+                            <td className="py-2 px-2">{isHi ? a.deeptadi_hi : a.deeptadi_en}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 12-Tile Interactive Report Hub */}
+            {data.reports && (
+              <div className="bg-pearl border border-[#C88A2E]/35 rounded-2xl p-4 sm:p-6 shadow-soft">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-heading text-xl font-bold text-[#1E2433]">
+                    {isHi ? 'सम्पूर्ण कुंडली रिपोर्ट एवं फलादेश' : 'Detailed Kundli Reports & Predictions'}
+                  </h3>
+                  <span className="text-xs text-slate-500">
+                    {isHi ? 'किसी भी कार्ड पर क्लिक करें' : 'Click any tile to view full report'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {[
+                    { key: 'chart_focus', icon: Layers, en: 'Kundli (Birth Chart)', hi: 'जन्म कुंडली चक्र' },
+                    { key: 'ascendant', icon: FileText, en: 'Ascendant Report', hi: 'लग्न फल रिपोर्ट' },
+                    { key: 'lal_kitab', icon: BookOpenCheck, en: 'Lal Kitab Horoscope', hi: 'लाल किताब कुंडली' },
+                    { key: 'pdf_export', icon: Download, en: 'Life Report PDF', hi: 'जीवन रिपोर्ट PDF' },
+                    { key: 'sade_sati', icon: Orbit, en: 'Sade Sati Life Report', hi: 'शनि साढ़ेसाती रिपोर्ट' },
+                    { key: 'varshphal', icon: Sun, en: 'Year Analysis (Varshphal)', hi: 'वर्षफल विश्लेषण' },
+                    { key: 'baby_names', icon: Baby, en: 'Rashi & Baby Name', hi: 'राशि एवं नामाक्षर' },
+                    { key: 'gochar', icon: Compass, en: 'Gochar Phal (Transits)', hi: 'गोचर फल (लाइव)' },
+                    { key: 'general', icon: Sparkles, en: 'General Prediction', hi: 'सामान्य फलादेश' },
+                    { key: 'mangal_dosha', icon: ShieldAlert, en: 'Mangal Dosha', hi: 'मंगल दोष विचार' },
+                    { key: 'dasha_phal', icon: Clock, en: 'Dasha Phal Analysis', hi: 'दशा फल विश्लेषण' },
+                    { key: 'love', icon: Heart, en: 'Love & Marriage', hi: 'प्रेम एवं विवाह फल' }
+                  ].map((tile) => {
+                    const Icon = tile.icon;
+                    const isActive = activeReportKey === tile.key;
+                    return (
+                      <button
+                        key={tile.key}
+                        type="button"
+                        onClick={() => {
+                          if (tile.key === 'pdf_export') {
+                            void downloadKundliPdf(data, expertName);
+                          } else if (tile.key === 'chart_focus') {
+                            setActiveReportKey(null);
+                            window.scrollTo({ top: 320, behavior: 'smooth' });
+                          } else {
+                            setActiveReportKey(isActive ? null : tile.key);
+                          }
+                        }}
+                        className={`flex flex-col items-center justify-center text-center gap-2.5 p-4 rounded-xl border transition-all min-h-[104px] ${
+                          isActive
+                            ? 'border-[#EA580C] bg-orange-50/70 shadow-sm'
+                            : 'border-slate-200 bg-[#FAF8F5] hover:border-[#EA580C]/60 hover:bg-white'
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-orange-100/80 text-[#EA580C] flex items-center justify-center">
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-semibold text-[#1E2433]">
+                          {isHi ? tile.hi : tile.en}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeReportKey && data.reports[activeReportKey] && (
+                  <div className="mt-5 rounded-2xl border border-[#EA580C]/40 bg-[#FAF8F5] p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="font-heading text-lg font-bold text-[#EA580C]">
+                          {isHi ? data.reports[activeReportKey].title_hi : data.reports[activeReportKey].title_en}
+                        </h4>
+                        <p className="text-sm text-[#1E2433] mt-1">
+                          {isHi ? data.reports[activeReportKey].summary_hi : data.reports[activeReportKey].summary_en}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveReportKey(null)}
+                        className="p-1.5 rounded-lg hover:bg-white text-slate-500"
+                        aria-label="Close report"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <ul className="space-y-1.5 pt-2 border-t border-[#EA580C]/15">
+                      {(isHi ? data.reports[activeReportKey].points_hi : data.reports[activeReportKey].points_en).map(
+                        (pt, i) => (
+                          <li key={i} className="text-xs sm:text-sm text-slate-700 flex items-start gap-2">
+                            <span className="text-[#EA580C] font-bold">•</span>
+                            <span>{pt}</span>
+                          </li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

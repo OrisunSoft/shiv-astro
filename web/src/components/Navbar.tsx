@@ -14,7 +14,7 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   const [open, setOpen] = useState(false);
   const [customerLoggedIn, setCustomerLoggedIn] = useState(false);
 
-  const isExpertPortal = pathname.startsWith('/expert/dashboard');
+  const isExpertPortal = pathname.startsWith('/expert/') && !pathname.startsWith('/expert/login');
   const isCustomerPortalPath = pathname.startsWith('/account');
   const isHi = locale === 'hi';
 
@@ -79,12 +79,12 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   ];
 
   const expertPortalLinks = [
-    { href: '/expert/dashboard#id-card', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
-    { href: '/expert/dashboard#kundli-generator', label: isHi ? 'कुंडली बनाएं' : 'Generate Kundli' },
-    { href: '/expert/dashboard#generated-kundlis', label: isHi ? 'निर्मित कुंडलियाँ' : 'Kundlis' },
-    { href: '/expert/dashboard#events', label: isHi ? 'कार्यक्रम' : 'Events' },
-    { href: '/expert/dashboard#enquiries', label: isHi ? 'ग्राहक' : 'Customers' },
-    { href: '/expert/dashboard#scanner', label: isHi ? 'स्कैनर' : 'QR' }
+    { href: '/expert/dashboard', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
+    { href: '/expert/kundli', label: isHi ? 'कुंडली बनाएं' : 'Generate Kundli' },
+    { href: '/expert/kundlis', label: isHi ? 'निर्मित कुंडलियाँ' : 'Kundlis' },
+    { href: '/expert/events', label: isHi ? 'कार्यक्रम' : 'Events' },
+    { href: '/expert/enquiries', label: isHi ? 'ग्राहक' : 'Customers' },
+    { href: '/expert/scanner', label: isHi ? 'स्कैनर' : 'QR' }
   ];
 
   const activeLinks = isExpertPortal

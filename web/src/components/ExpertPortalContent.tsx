@@ -7,6 +7,9 @@ import { API_URL, assetUrl } from '@/lib/api';
 import { KundliResponse } from '@/lib/types';
 import { KundliWorkspace } from './KundliWorkspace';
 import { downloadKundliPdf } from './KundliPdfGenerator';
+import { Link } from '@/i18n/routing';
+
+export type ExpertSection = 'dashboard' | 'kundli' | 'kundlis' | 'events' | 'enquiries' | 'scanner';
 
 export interface ExpertMeResponse {
   expert: {
@@ -85,12 +88,20 @@ async function loadImg(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi'; onUnauthorized?: () => void }) {
+export function ExpertPortalContent({
+  lang,
+  section = 'dashboard',
+  onUnauthorized
+}: {
+  lang: 'en' | 'hi';
+  section?: ExpertSection;
+  onUnauthorized?: () => void;
+}) {
   const isHi = lang === 'hi';
   const [data, setData] = useState<ExpertMeResponse | null>(null);
   const [kundlis, setKundlis] = useState<Array<{ id: number; name: string; birthDate: string; birthTime: string; city: string; nakshatra: string; chartData: KundliResponse; createdAt: string }>>([]);
   const [selectedKundli, setSelectedKundli] = useState<KundliResponse | null>(null);
-  const [showKundliMaker, setShowKundliMaker] = useState(false);
+  const [showKundliMaker, setShowKundliMaker] = useState(section === 'kundli');
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savedNoticeId, setSavedNoticeId] = useState<number | null>(null);
@@ -282,32 +293,59 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
       {/* Expert Section Navigation Strip */}
       <div className="flex flex-wrap items-center gap-2 bg-pearl border border-gold/35 rounded-2xl p-3 print:hidden">
-        <a href="#id-card" className="px-3.5 py-2 rounded-xl bg-navy text-pearl text-xs font-semibold">
+        <Link
+          href="/expert/dashboard"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            section === 'dashboard' ? 'bg-navy text-pearl' : 'bg-ivory text-navy hover:bg-sand'
+          }`}
+        >
           {isHi ? 'मेरा आईडी कार्ड' : 'My ID Card'}
-        </a>
-        <a
-          href="#kundli-generator"
-          onClick={() => setShowKundliMaker(true)}
-          className="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold hover:bg-amber-200 inline-flex items-center gap-1"
+        </Link>
+        <Link
+          href="/expert/kundli"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+            section === 'kundli' ? 'bg-navy text-pearl' : 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+          }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
           {isHi ? 'कुंडली बनाएं' : 'Generate Kundli'}
-        </a>
-        <a href="#generated-kundlis" className="px-3.5 py-2 rounded-xl bg-violet/10 text-violet text-xs font-semibold">
+        </Link>
+        <Link
+          href="/expert/kundlis"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            section === 'kundlis' ? 'bg-navy text-pearl' : 'bg-violet/10 text-violet hover:bg-violet/20'
+          }`}
+        >
           {isHi ? `निर्मित कुंडलियाँ (${kundlis.length})` : `Generated Kundlis (${kundlis.length})`}
-        </a>
-        <a href="#events" className="px-3.5 py-2 rounded-xl bg-sky-soft text-royal text-xs font-semibold hover:bg-sky">
+        </Link>
+        <Link
+          href="/expert/events"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            section === 'events' ? 'bg-navy text-pearl' : 'bg-sky-soft text-royal hover:bg-sky'
+          }`}
+        >
           {isHi ? `आगामी कार्यक्रम (${events.length})` : `Upcoming Events (${events.length})`}
-        </a>
-        <a href="#enquiries" className="px-3.5 py-2 rounded-xl bg-pista text-pista-deep text-xs font-semibold hover:bg-pista/80">
+        </Link>
+        <Link
+          href="/expert/enquiries"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            section === 'enquiries' ? 'bg-navy text-pearl' : 'bg-pista text-pista-deep hover:bg-pista/80'
+          }`}
+        >
           {isHi ? `ग्राहक पूछताछ (${consultations.length})` : `Customer Enquiries (${consultations.length})`}
-        </a>
-        <a href="#scanner" className="px-3.5 py-2 rounded-xl bg-sand text-navy text-xs font-semibold hover:bg-gold/25">
+        </Link>
+        <Link
+          href="/expert/scanner"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            section === 'scanner' ? 'bg-navy text-pearl' : 'bg-sand text-navy hover:bg-gold/25'
+          }`}
+        >
           {isHi ? 'भुगतान स्कैनर' : 'Payment Scanner'}
-        </a>
+        </Link>
       </div>
 
-      {/* ID Card + Payment Scanner */}
+      {/* Dashboard: ID Card + Quick Overview + Payment Scanner */}
+      {section === 'dashboard' && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div id="id-card" className="lg:col-span-7 space-y-3 scroll-mt-20">
           <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -416,8 +454,28 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           </p>
         </div>
       </div>
+      )}
+
+      {/* Standalone Scanner Page */}
+      {section === 'scanner' && (
+        <div className="max-w-md mx-auto bg-pearl border border-gold/40 rounded-2xl p-6 text-center space-y-4 shadow-soft">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-royal">
+            <QrCode className="w-4 h-4" />
+            {isHi ? 'आधिकारिक भुगतान स्कैनर (Admin)' : 'Official Payment Scanner'}
+          </div>
+          {paymentSettings?.upi_qr_url && (
+            <div className="relative w-64 h-64 mx-auto rounded-xl overflow-hidden border border-gold/35 bg-white p-2">
+              <Image src={assetUrl(paymentSettings.upi_qr_url)} alt="UPI QR" fill className="object-contain" />
+            </div>
+          )}
+          <p className="font-mono text-sm font-semibold text-navy bg-ivory border border-gold/30 rounded-xl py-2.5 px-4">
+            UPI ID: {paymentSettings?.upi_id || 'shivastro@upi'}
+          </p>
+        </div>
+      )}
 
       {/* Kundli Generation Workspace (Expert Only) */}
+      {(section === 'kundli' || (section === 'kundlis' && showKundliMaker)) && (
       <section id="kundli-generator" className="space-y-4 print:hidden scroll-mt-20">
         <div className="bg-pearl border border-gold/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -459,8 +517,10 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           </div>
         )}
       </section>
+      )}
 
       {/* Generated Kundlis List */}
+      {section === 'kundlis' && (
       <section id="generated-kundlis" className="space-y-4 print:hidden scroll-mt-20">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-2xl font-bold text-navy flex items-center gap-2">
@@ -524,8 +584,10 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           </div>
         )}
       </section>
+      )}
 
       {/* Upcoming Assigned Events */}
+      {section === 'events' && (
       <section id="events" className="space-y-4 print:hidden scroll-mt-20">
         <h2 className="font-heading text-2xl font-bold text-navy">
           {isHi ? 'आपके आगामी कार्यक्रम (Upcoming Events)' : 'Your Assigned Upcoming Events'}
@@ -576,8 +638,10 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           </div>
         )}
       </section>
+      )}
 
       {/* Customer Astrology Enquiries */}
+      {section === 'enquiries' && (
       <section id="enquiries" className="space-y-4 print:hidden scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-2xl font-bold text-navy">
@@ -604,6 +668,7 @@ export function ExpertPortalContent({ lang, onUnauthorized }: { lang: 'en' | 'hi
           )}
         </div>
       </section>
+      )}
     </div>
   );
 }

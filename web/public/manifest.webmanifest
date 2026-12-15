@@ -1,0 +1,22 @@
+{
+  "name": "Shiv Astro Group – दिव्य ज्योतिष",
+  "short_name": "ShivAstro",
+  "description": "Vedic Astrology, Janam Kundli, Muhurat, Dosha Nivaran & Consultation by Acharya Rajkumar Gaur.",
+  "start_url": "/hi",
+  "display": "standalone",
+  "background_color": "#FFFCF5",
+  "theme_color": "#1E1A5A",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/logo-en.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/logo-hi.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

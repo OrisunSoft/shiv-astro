@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -8,6 +9,14 @@ import { env } from '../lib/env.js';
 import { AUTH_COOKIE_NAME, CSRF_COOKIE_NAME, signAuthToken } from '../middleware/auth.js';
 
 export const portalRouter = Router();
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many login attempts. Please try again after 15 minutes.' }
+});
 
 export const CUSTOMER_COOKIE_NAME = 'shivastro_customer_token';
 export const EXPERT_COOKIE_NAME = 'shivastro_expert_token';
@@ -35,7 +44,7 @@ const loginSchema = z.object({
 });
 
 // Unified role-resolving login (ADMIN / EDITOR / EXPERT / CUSTOMER)
-portalRouter.post('/auth/login', async (req: Request, res: Response) => {
+portalRouter.post('/auth/login', authLimiter, async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Email/ID and password required' });
@@ -132,7 +141,7 @@ portalRouter.post('/auth/login', async (req: Request, res: Response) => {
   res.status(401).json({ error: 'Invalid credentials' });
 });
 
-portalRouter.post('/customer/signup', async (req: Request, res: Response) => {
+portalRouter.post('/customer/signup', authLimiter, async (req: Request, res: Response) => {
   const parsed = signupSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid signup fields', details: parsed.error.flatten() });
@@ -161,7 +170,7 @@ portalRouter.post('/customer/signup', async (req: Request, res: Response) => {
   res.status(201).json({ customer });
 });
 
-portalRouter.post('/customer/login', async (req: Request, res: Response) => {
+portalRouter.post('/customer/login', authLimiter, async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Email and password required' });
@@ -261,7 +270,7 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
 });
 
 // ---------------- EXPERT AUTH & PORTAL ----------------
-portalRouter.post('/expert/login', async (req: Request, res: Response) => {
+portalRouter.post('/expert/login', authLimiter, async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Email/ID and password required' });

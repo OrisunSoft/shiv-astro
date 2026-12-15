@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
@@ -8,8 +9,17 @@ import { calculateKundli, generateKundliReading } from '../services/kundliEngine
 
 export const kundliRouter = Router();
 
+const kundliLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many Kundli requests, please try again shortly.' }
+});
+
 const kundliSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  gender: z.enum(['male', 'female', 'other']).optional().default('male'),
   date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time_of_birth: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).default('12:00:00'),
   city: z.string().trim().max(120).optional(),
@@ -61,7 +71,7 @@ kundliRouter.get('/kundli/list', async (req: Request, res: Response) => {
   res.json({ kundlis });
 });
 
-kundliRouter.post('/kundli', async (req: Request, res: Response) => {
+kundliRouter.post('/kundli', kundliLimiter, async (req: Request, res: Response) => {
   if (!isExpertOrStaff(req)) {
     res.status(401).json({ error: 'Expert or Admin login required to generate Kundli' });
     return;

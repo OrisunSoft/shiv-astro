@@ -1,9 +1,26 @@
 import { DateTime } from 'luxon';
 import { resolveCityAsync } from '../lib/cities.js';
 import { env } from '../lib/env.js';
+import {
+  GenderType,
+  AvakahadaInfo,
+  KarakaItem,
+  AvasthaItem,
+  TransitPlanet,
+  ReportTileContent,
+  getPlanetaryRelation,
+  getAvakahada,
+  formatBalanceOfDasha,
+  computeKarakas,
+  computeAvasthas,
+  computeMangalDosha,
+  computeSadeSati,
+  build12Reports
+} from './kundliExtras.js';
 
 export interface KundliInput {
   name: string;
+  gender?: GenderType;
   date_of_birth: string; // YYYY-MM-DD
   time_of_birth: string; // HH:MM or HH:MM:SS
   city?: string;
@@ -37,6 +54,8 @@ export interface PlanetPlacement {
   is_retrograde: boolean;
   is_combust: boolean;
   dignity: 'Exalted' | 'Debilitated' | 'Own' | 'Neutral';
+  relation_en: string;
+  relation_hi: string;
 }
 
 export interface HouseInfo {
@@ -72,6 +91,7 @@ export interface MahadashaItem {
 export interface KundliResult {
   meta: {
     name: string;
+    gender: GenderType;
     date_of_birth: string;
     time_of_birth: string;
     utc_iso: string;
@@ -108,6 +128,7 @@ export interface KundliResult {
     nakshatra_hi: string;
     pada: number;
   };
+  avakahada: AvakahadaInfo;
   planets: PlanetPlacement[];
   houses: HouseInfo[];
   d9_chart: {
@@ -124,10 +145,18 @@ export interface KundliResult {
     birth_lord_en: string;
     birth_lord_hi: string;
     balance_years: number;
+    balance_str_en: string;
+    balance_str_hi: string;
     current_mahadasha: { lord_en: string; lord_hi: string; start: string; end: string; progress_pct: number } | null;
     current_antardasha: { lord_en: string; lord_hi: string; start: string; end: string } | null;
     timeline: MahadashaItem[];
   };
+  karakas: KarakaItem[];
+  avasthas: AvasthaItem[];
+  mangal_dosha: ReturnType<typeof computeMangalDosha>;
+  sade_sati: ReturnType<typeof computeSadeSati>;
+  transits: TransitPlanet[];
+  reports: Record<string, ReportTileContent>;
 }
 
 const SIGNS = [
@@ -376,6 +405,8 @@ export async function calculateKundli(input: KundliInput): Promise<KundliResult>
     const nakMeta = NAKSHATRAS[nakIdx];
     const pada = Math.floor((p.lon % nakSpan) / (nakSpan / 4)) + 1;
     const retro = p.id === 'Rahu' || p.id === 'Ketu' ? true : p.speed < 0;
+    const dignity = getDignity(p.id, sign);
+    const relation = getPlanetaryRelation(p.id, sign, dignity);
     return {
       id: p.id,
       name_en: p.en,
@@ -398,7 +429,9 @@ export async function calculateKundli(input: KundliInput): Promise<KundliResult>
       speed: Number(p.speed.toFixed(5)),
       is_retrograde: retro,
       is_combust: isCombust(p.id, p.lon, sunLon, p.speed),
-      dignity: getDignity(p.id, sign)
+      dignity,
+      relation_en: relation.en,
+      relation_hi: relation.hi
     };
   });
 
@@ -489,9 +522,83 @@ export async function calculateKundli(input: KundliInput): Promise<KundliResult>
     cursorDt = mahaEnd;
   }
 
+  const gender: GenderType = input.gender === 'female' || input.gender === 'other' ? input.gender : 'male';
+  const moonSignMeta = SIGNS[moonSign - 1];
+  const avakahada = getAvakahada(
+    moonSign,
+    moonSignMeta.en,
+    moonSignMeta.hi,
+    moonSignMeta.lord_en,
+    moonSignMeta.lord_hi,
+    moonNakIdx,
+    moonNak.en,
+    moonNak.hi,
+    moonPada
+  );
+  const balanceStr = formatBalanceOfDasha(firstDasha.en, firstDasha.hi, balanceYears);
+  const karakas = computeKarakas(planets);
+  const avasthas = computeAvasthas(planets);
+  const mangalDosha = computeMangalDosha(planets, activeLagnaSign, moonSign);
+
+  // Live Transits (Gochar) using Swiss Ephemeris at nowDt
+  const nowHour = nowDt.hour + nowDt.minute / 60 + nowDt.second / 3600;
+  const nowJd: number = swe.julday(nowDt.year, nowDt.month, nowDt.day, nowHour, swe.SE_GREG_CAL ?? 1);
+  const transits: TransitPlanet[] = [];
+  for (const p of planetDefs) {
+    const tRes = swe.calc_ut(nowJd, p.seId, flags);
+    const tLon = norm360(tRes[0]);
+    const tSign = Math.floor(tLon / 30) + 1;
+    const tMeta = SIGNS[tSign - 1];
+    const hMoon = ((tSign - moonSign + 12) % 12) + 1;
+    const hLagna = ((tSign - activeLagnaSign + 12) % 12) + 1;
+    const isFavorable = [1, 3, 6, 10, 11].includes(hMoon) || (p.id === 'Jupiter' && [2, 5, 7, 9, 11].includes(hMoon));
+    transits.push({
+      id: p.id,
+      name_en: p.en,
+      name_hi: p.hi,
+      sign: tSign,
+      sign_en: tMeta.en,
+      sign_hi: tMeta.hi,
+      house_from_moon: hMoon,
+      house_from_lagna: hLagna,
+      degree_in_sign: Number((tLon % 30).toFixed(2)),
+      dms: formatDms(tLon % 30),
+      is_retrograde: p.id === 'Rahu' ? true : tRes[3] < 0,
+      effect_en: isFavorable ? 'Favorable transit' : 'Requires steady focus',
+      effect_hi: isFavorable ? 'शुभ गोचर' : 'सावधानी व धैर्य आवश्यक'
+    });
+  }
+  const saturnTransit = transits.find((t) => t.id === 'Saturn');
+  const sadeSati = computeSadeSati(
+    moonSign,
+    saturnTransit?.sign || moonSign,
+    saturnTransit?.sign_en || moonSignMeta.en,
+    saturnTransit?.sign_hi || moonSignMeta.hi
+  );
+
+  const reports = build12Reports({
+    name: input.name.trim(),
+    gender,
+    lagnaSignEn: activeLagnaMeta.en,
+    lagnaSignHi: activeLagnaMeta.hi,
+    lagnaLordEn: activeLagnaMeta.lord_en,
+    lagnaLordHi: activeLagnaMeta.lord_hi,
+    avakahada,
+    balanceStr,
+    currentMaha,
+    currentAntar,
+    mangalDosha,
+    sadeSati,
+    transits,
+    planets,
+    houses,
+    dashas: timeline
+  });
+
   return {
     meta: {
       name: input.name.trim(),
+      gender,
       date_of_birth: input.date_of_birth,
       time_of_birth: timeStr,
       utc_iso: utcDt.toISO() || '',
@@ -522,12 +629,13 @@ export async function calculateKundli(input: KundliInput): Promise<KundliResult>
     },
     moon_summary: {
       sign: moonSign,
-      sign_en: SIGNS[moonSign - 1].en,
-      sign_hi: SIGNS[moonSign - 1].hi,
+      sign_en: moonSignMeta.en,
+      sign_hi: moonSignMeta.hi,
       nakshatra_en: moonNak.en,
       nakshatra_hi: moonNak.hi,
       pada: moonPada
     },
+    avakahada,
     planets,
     houses,
     d9_chart: {
@@ -544,10 +652,18 @@ export async function calculateKundli(input: KundliInput): Promise<KundliResult>
       birth_lord_en: firstDasha.en,
       birth_lord_hi: firstDasha.hi,
       balance_years: Number(balanceYears.toFixed(2)),
+      balance_str_en: balanceStr.en,
+      balance_str_hi: balanceStr.hi,
       current_mahadasha: currentMaha,
       current_antardasha: currentAntar,
       timeline
-    }
+    },
+    karakas,
+    avasthas,
+    mangal_dosha: mangalDosha,
+    sade_sati: sadeSati,
+    transits,
+    reports
   };
 }
 
