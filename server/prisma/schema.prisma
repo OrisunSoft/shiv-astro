@@ -117,8 +117,8 @@ model Book {
   tocEn          String?  @db.Text
   tocHi          String?  @db.Text
   coverUrl       String?
-  pdfPath        String?
-  previewPdfPath String?
+  pdfPath        String?  @db.Text
+  previewPdfPath String?  @db.Text
   previewPages   Int      @default(10)
   pages          Int?
   language       String   @default("hi")

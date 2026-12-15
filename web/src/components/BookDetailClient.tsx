@@ -63,16 +63,14 @@ export function BookDetailClient({ book, locale }: { book: Book; locale: string 
           </button>
         )}
 
-        {!externalLink && (
-          <button
-            type="button"
-            onClick={() => setShowPreview((s) => !s)}
-            className="px-5 py-3 rounded-full text-sm font-semibold border border-gold/60 bg-pearl text-navy hover:bg-sand/60 inline-flex items-center gap-2 min-h-[44px]"
-          >
-            <Eye className="w-4 h-4" />
-            <span>{t('previewTitle')}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowPreview((s) => !s)}
+          className="px-5 py-3 rounded-full text-sm font-semibold border border-gold/60 bg-pearl text-navy hover:bg-sand/60 inline-flex items-center gap-2 min-h-[44px]"
+        >
+          <Eye className="w-4 h-4" />
+          <span>{t('previewTitle')}</span>
+        </button>
       </div>
 
       {showPreview && (

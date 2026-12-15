@@ -325,6 +325,23 @@ publicRouter.get('/books/:slug/preview', async (req, res, next) => {
       res.status(404).json({ error: 'Preview PDF not available' });
       return;
     }
+    if (relPath.startsWith('http://') || relPath.startsWith('https://')) {
+      try {
+        const remoteUrl = encodeURI(relPath);
+        const upstream = await fetch(remoteUrl, { redirect: 'follow' });
+        if (upstream.ok && upstream.body) {
+          res.setHeader('Content-Type', 'application/pdf');
+          res.setHeader('Content-Disposition', `inline; filename="${book.slug}-preview.pdf"`);
+          const buf = Buffer.from(await upstream.arrayBuffer());
+          res.send(buf);
+          return;
+        }
+      } catch {
+        // fallback to redirect
+      }
+      res.redirect(302, encodeURI(relPath));
+      return;
+    }
     const resolved = path.resolve(relPath.startsWith('/uploads/public/') ? path.join(publicDir, path.basename(relPath)) : path.join(privateDir, path.basename(relPath)));
     if (!fs.existsSync(resolved)) {
       res.status(404).json({ error: 'PDF file missing on server' });
@@ -351,6 +368,10 @@ publicRouter.get('/books/:slug/free-download', async (req, res, next) => {
     const fileRef = book.pdfPath || book.previewPdfPath;
     if (!fileRef) {
       res.status(404).json({ error: 'PDF not available' });
+      return;
+    }
+    if (fileRef.startsWith('http://') || fileRef.startsWith('https://')) {
+      res.redirect(302, encodeURI(fileRef));
       return;
     }
     const resolved = path.join(privateDir, path.basename(fileRef));

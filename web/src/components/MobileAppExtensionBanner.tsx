@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Smartphone, Download, Puzzle, CheckCircle2, X, Share } from 'lucide-react';
+import { Smartphone, CheckCircle2, X, Share } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -48,17 +48,17 @@ export function MobileAppExtensionBanner({ locale }: { locale: string }) {
           <div className="space-y-2 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 text-amber-900 text-xs font-bold">
               <Smartphone className="w-3.5 h-3.5" />
-              {isHi ? 'मोबाइल ऐप एवं ब्राउज़र एक्सटेंशन' : 'Mobile App & Browser Extension'}
+              {isHi ? 'मोबाइल ऐप (PWA)' : 'Mobile App (PWA)'}
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-bold text-navy">
               {isHi
-                ? 'शिव एस्ट्रो मोबाइल ऐप व ब्राउज़र एक्सटेंशन इंस्टॉल करें'
-                : 'Install ShivAstro Mobile App & Browser Extension'}
+                ? 'शिव एस्ट्रो मोबाइल ऐप इंस्टॉल करें'
+                : 'Install ShivAstro Mobile App'}
             </h2>
             <p className="text-xs sm:text-sm text-navy/80 leading-relaxed">
               {isHi
-                ? 'अपने Android/iPhone होम स्क्रीन पर 1-टैप ऐप जोड़ें या किसी भी मोबाइल/डेस्कटॉप ब्राउज़र के लिए आधिकारिक ShivAstro Extension डाउनलोड करें।'
-                : 'Add ShivAstro directly to your Android/iPhone home screen in 1 tap, or download our lightweight Browser Extension package (.zip) for instant access.'}
+                ? 'अपने Android या iPhone होम स्क्रीन पर 1-टैप में ShivAstro ऐप जोड़ें और तुरंत ज्योतिष परामर्श, राशिफल व पुस्तकों का उपयोग करें।'
+                : 'Add ShivAstro directly to your Android or iPhone home screen in 1 tap for instant access to astrology consultations, Rashifal, and sacred books.'}
             </p>
           </div>
 
@@ -66,7 +66,7 @@ export function MobileAppExtensionBanner({ locale }: { locale: string }) {
             <button
               type="button"
               onClick={handleInstallApp}
-              className="gold-btn px-5 py-3 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 min-h-[44px]"
+              className="gold-btn px-6 py-3 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 min-h-[44px]"
             >
               {installed ? <CheckCircle2 className="w-4 h-4 text-emerald" /> : <Smartphone className="w-4 h-4" />}
               {installed
@@ -77,16 +77,6 @@ export function MobileAppExtensionBanner({ locale }: { locale: string }) {
                 ? 'मोबाइल ऐप डाउनलोड / इंस्टॉल करें'
                 : 'Install Mobile App'}
             </button>
-
-            <a
-              href="/assets/shivastro-extension.zip"
-              download="shivastro-extension.zip"
-              className="px-5 py-3 rounded-full bg-navy text-white hover:bg-navy/90 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 min-h-[44px] transition-colors"
-            >
-              <Puzzle className="w-4 h-4 text-gold-light" />
-              <span>{isHi ? 'ब्राउज़र एक्सटेंशन डाउनलोड (.zip)' : 'Download Browser Extension (.zip)'}</span>
-              <Download className="w-3.5 h-3.5" />
-            </a>
           </div>
         </div>
       </div>
@@ -125,14 +115,6 @@ export function MobileAppExtensionBanner({ locale }: { locale: string }) {
                   {isHi
                     ? 'नीचे Share बटन पर टैप करें → "Add to Home Screen" चुनें।'
                     : 'Tap the Share icon at the bottom → select "Add to Home Screen".'}
-                </p>
-              </div>
-              <div className="bg-ivory rounded-xl p-3 border border-gold/25">
-                <p className="font-bold text-navy mb-1">Browser Extension (.zip):</p>
-                <p>
-                  {isHi
-                    ? 'डाउनलोड की गई .zip फ़ाइल को अनज़िप करें → Chrome / Kiwi / Edge Extensions में "Developer Mode" ऑन कर "Load unpacked" से फ़ोल्डर चुनें।'
-                    : 'Unzip the downloaded .zip → open browser Extensions (Chrome / Kiwi / Edge) → enable Developer Mode → "Load unpacked".'}
                 </p>
               </div>
             </div>
