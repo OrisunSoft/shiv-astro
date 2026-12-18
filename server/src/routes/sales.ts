@@ -223,6 +223,16 @@ salesRouter.get('/posters', requireSales, async (_req: SalesReq, res: Response) 
   res.json({ posters });
 });
 
+function detectImageFormat(buf: Buffer): { mime: string; ext: 'png' | 'jpg' | 'webp' } {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { mime: 'image/png', ext: 'png' };
+  }
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return { mime: 'image/webp', ext: 'webp' };
+  }
+  return { mime: 'image/jpeg', ext: 'jpg' };
+}
+
 salesRouter.get('/posters/:id/download', requireSales, async (req: SalesReq, res: Response) => {
   const poster = await prisma.poster.findUnique({ where: { id: Number(req.params.id) } });
   if (!poster) {
@@ -231,39 +241,43 @@ salesRouter.get('/posters/:id/download', requireSales, async (req: SalesReq, res
   }
   const cleanUrl = poster.imageUrl.split('?')[0];
   const filename = path.basename(cleanUrl);
-  const ext = path.extname(filename) || '.png';
-  const downloadName = `ShivAstro-Poster-${poster.id}${ext}`;
+  let buf: Buffer | null = null;
 
   // 1. Check publicDir (/uploads/public/...)
   const diskFile = path.join(publicDir, filename);
   if (fs.existsSync(diskFile)) {
-    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
-    res.sendFile(path.resolve(diskFile));
-    return;
+    buf = fs.readFileSync(diskFile);
   }
 
   // 2. Check UploadedAsset table in MySQL
-  const asset = await prisma.uploadedAsset.findUnique({ where: { filename } });
-  if (asset) {
-    res.setHeader('Content-Type', asset.mimeType || 'image/png');
-    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
-    res.send(Buffer.from(asset.data));
-    return;
+  if (!buf) {
+    const asset = await prisma.uploadedAsset.findUnique({ where: { filename } });
+    if (asset) {
+      buf = Buffer.from(asset.data);
+    }
   }
 
   // 3. Check web/public static assets (e.g. /assets/logo-hi.png)
-  if (cleanUrl.startsWith('/')) {
+  if (!buf && cleanUrl.startsWith('/')) {
     const webAssetCandidates = [
       path.resolve(process.cwd(), '../web/public', cleanUrl.slice(1)),
       path.resolve(process.cwd(), 'web/public', cleanUrl.slice(1))
     ];
     const foundStatic = webAssetCandidates.find((p) => fs.existsSync(p));
     if (foundStatic) {
-      res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
-      res.sendFile(foundStatic);
-      return;
+      buf = fs.readFileSync(foundStatic);
     }
   }
 
-  res.status(404).json({ error: 'Poster image file not found' });
+  if (!buf) {
+    res.status(404).json({ error: 'Poster image file not found' });
+    return;
+  }
+
+  const fmt = detectImageFormat(buf);
+  const downloadName = `ShivAstro-Poster-${poster.id}.${fmt.ext}`;
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(buf);
 });
