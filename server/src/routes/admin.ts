@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
+import path from 'path';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -16,6 +17,7 @@ import {
 } from '../middleware/auth.js';
 import { EXPERT_COOKIE_NAME } from './portal.js';
 import {
+  privateDir,
   uploadPrivatePdf,
   uploadPublicImage,
   uploadPublicPdf,
@@ -1357,6 +1359,30 @@ adminRouter.delete('/sales/:id', async (req, res, next) => {
   try {
     await prisma.salesPerson.delete({ where: { id: Number(req.params.id) } });
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/sales/:id/resume', async (req, res, next) => {
+  try {
+    const sales = await prisma.salesPerson.findUnique({
+      where: { id: Number(req.params.id) },
+      select: { resumeUrl: true, salesCode: true }
+    });
+    if (!sales || !sales.resumeUrl) {
+      res.status(404).json({ error: 'Resume PDF not uploaded' });
+      return;
+    }
+    const filename = path.basename(sales.resumeUrl);
+    const resolved = path.join(privateDir, filename);
+    if (!fs.existsSync(resolved)) {
+      res.status(404).json({ error: 'Resume file missing on server' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${sales.salesCode}-resume.pdf"`);
+    fs.createReadStream(resolved).pipe(res);
   } catch (err) {
     next(err);
   }
