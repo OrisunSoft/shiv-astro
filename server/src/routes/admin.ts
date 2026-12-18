@@ -1464,3 +1464,63 @@ adminRouter.post('/suggestions/:id/reject', async (req, res, next) => {
     next(err);
   }
 });
+
+// ---------------- POSTERS MANAGEMENT ----------------
+const posterSchema = z.object({
+  titleEn: z.string().trim().min(1).max(200),
+  titleHi: z.string().trim().max(200).optional().nullable(),
+  category: z.string().trim().min(1).max(50).default('GENERAL'),
+  imageUrl: z.string().trim().min(1).max(500),
+  captionEn: z.string().trim().max(2000).optional().nullable(),
+  captionHi: z.string().trim().max(2000).optional().nullable(),
+  active: z.boolean().optional().default(true)
+});
+
+adminRouter.get('/posters', async (_req, res, next) => {
+  try {
+    const posters = await prisma.poster.findMany({ orderBy: { createdAt: 'desc' } });
+    res.json({ posters });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/posters', async (req, res, next) => {
+  try {
+    const parsed = posterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid poster data' });
+      return;
+    }
+    const poster = await prisma.poster.create({ data: parsed.data });
+    res.status(201).json({ poster });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/posters/:id', async (req, res, next) => {
+  try {
+    const parsed = posterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid poster data' });
+      return;
+    }
+    const poster = await prisma.poster.update({
+      where: { id: Number(req.params.id) },
+      data: parsed.data
+    });
+    res.json({ poster });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/posters/:id', async (req, res, next) => {
+  try {
+    await prisma.poster.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});

@@ -338,3 +338,17 @@ model ExpertSuggestion {
 
   @@index([status, createdAt])
 }
+
+model Poster {
+  id         Int      @id @default(autoincrement())
+  titleEn    String
+  titleHi    String?
+  category   String   @default("GENERAL")
+  imageUrl   String
+  captionEn  String?  @db.Text
+  captionHi  String?  @db.Text
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([active, createdAt])
+}

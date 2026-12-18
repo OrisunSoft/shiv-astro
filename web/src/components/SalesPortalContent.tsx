@@ -8,12 +8,16 @@ import {
   Clock,
   Copy,
   Download,
+  Facebook,
   FileText,
+  Image as ImageIcon,
+  Instagram,
   MapPin,
   MessageCircle,
   Phone,
   Printer,
   Send,
+  Share2,
   Upload,
   User,
   UserPlus,
@@ -22,7 +26,18 @@ import {
 import { API_URL, assetUrl } from '@/lib/api';
 import { Link } from '@/i18n/routing';
 
-export type SalesSection = 'dashboard' | 'profile' | 'suggest' | 'recommendations';
+export type SalesSection = 'dashboard' | 'profile' | 'suggest' | 'recommendations' | 'posters';
+
+export interface SalesPosterItem {
+  id: number;
+  titleEn: string;
+  titleHi: string | null;
+  category: string;
+  imageUrl: string;
+  captionEn: string | null;
+  captionHi: string | null;
+  createdAt: string;
+}
 
 export interface SalesPersonProfile {
   id: number;
@@ -108,6 +123,9 @@ export function SalesPortalContent({
   const isHi = lang === 'hi';
   const [sales, setSales] = useState<SalesPersonProfile | null>(null);
   const [suggestions, setSuggestions] = useState<ExpertSuggestionItem[]>([]);
+  const [posters, setPosters] = useState<SalesPosterItem[]>([]);
+  const [posterCategory, setPosterCategory] = useState<string>('ALL');
+  const [shareToast, setShareToast] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -153,10 +171,17 @@ export function SalesPortalContent({
 
   const load = async () => {
     try {
-      const res = await fetch(`${API_URL}/api/sales/me`, { credentials: 'include' });
+      const [res, pRes] = await Promise.all([
+        fetch(`${API_URL}/api/sales/me`, { credentials: 'include' }),
+        fetch(`${API_URL}/api/sales/posters`, { credentials: 'include' })
+      ]);
       if (res.status === 401) {
         onUnauthorized?.();
         return;
+      }
+      if (pRes.ok) {
+        const pJson = (await pRes.json()) as { posters: SalesPosterItem[] };
+        setPosters(pJson.posters || []);
       }
       if (res.ok) {
         const json = (await res.json()) as { sales: SalesPersonProfile; suggestions: ExpertSuggestionItem[] };
@@ -404,13 +429,69 @@ export function SalesPortalContent({
   const acceptedCount = suggestions.filter((s) => s.status === 'ACCEPTED').length;
   const pendingCount = suggestions.filter((s) => s.status === 'PENDING').length;
 
+  const downloadPosterFile = async (poster: SalesPosterItem) => {
+    const fullUrl = assetUrl(poster.imageUrl);
+    try {
+      const res = await fetch(fullUrl);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      const ext = poster.imageUrl.split('.').pop()?.split('?')[0] || 'png';
+      a.download = `ShivAstro-Poster-${poster.id}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(objUrl);
+    } catch {
+      window.open(fullUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const sharePosterNativeOrSocial = async (poster: SalesPosterItem, platform: 'instagram' | 'native') => {
+    const title = isHi ? poster.titleHi || poster.titleEn : poster.titleEn;
+    const caption = (isHi ? poster.captionHi || poster.captionEn : poster.captionEn) || title;
+    const fullUrl = assetUrl(poster.imageUrl);
+    const shareText = `${title}\n${caption}\n${fullUrl}`;
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        const res = await fetch(fullUrl);
+        const blob = await res.blob();
+        const file = new File([blob], `shivastro-poster-${poster.id}.png`, { type: blob.type || 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title, text: `${title}\n${caption}` });
+          return;
+        }
+        await navigator.share({ title, text: caption, url: fullUrl });
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+
+    await downloadPosterFile(poster);
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(shareText).catch(() => {});
+    }
+    if (platform === 'instagram') {
+      setShareToast(
+        isHi
+          ? 'पोस्टर डाउनलोड व कैप्शन कॉपी हो गया! Instagram पर पेस्ट करें।'
+          : 'Poster downloaded & caption copied! Paste into Instagram.'
+      );
+      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+    } else {
+      setShareToast(isHi ? 'पोस्टर डाउनलोड व कैप्शन कॉपी हो गया!' : 'Poster downloaded & caption copied!');
+    }
+    setTimeout(() => setShareToast(''), 4000);
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 overflow-x-hidden">
       {/* Sales Section Navigation Strip */}
-      <div className="flex flex-wrap items-center gap-2 bg-pearl border border-gold/35 rounded-2xl p-3 print:hidden">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 bg-pearl border border-gold/35 rounded-2xl p-2.5 sm:p-3 print:hidden">
         <Link
           href="/sales/dashboard"
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold text-center transition-colors ${
             section === 'dashboard' ? 'bg-navy text-pearl' : 'bg-ivory text-navy hover:bg-sand'
           }`}
         >
@@ -418,29 +499,38 @@ export function SalesPortalContent({
         </Link>
         <Link
           href="/sales/profile"
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
             section === 'profile' ? 'bg-navy text-pearl' : 'bg-sky-soft text-royal hover:bg-sky'
           }`}
         >
-          <User className="w-3.5 h-3.5" />
-          {isHi ? 'मेरी प्रोफ़ाइल व विवरण' : 'My Profile & Resume'}
+          <User className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}</span>
         </Link>
         <Link
           href="/sales/suggest-expert"
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
             section === 'suggest' ? 'bg-navy text-pearl' : 'bg-amber-100 text-amber-900 hover:bg-amber-200'
           }`}
         >
-          <UserPlus className="w-3.5 h-3.5" />
-          {isHi ? 'विशेषज्ञ सुझाव जोड़ें' : 'Recommend Expert'}
+          <UserPlus className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? 'विशेषज्ञ सुझाव' : 'Recommend Expert'}</span>
         </Link>
         <Link
           href="/sales/recommendations"
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold text-center transition-colors ${
             section === 'recommendations' ? 'bg-navy text-pearl' : 'bg-pista text-pista-deep hover:bg-pista/80'
           }`}
         >
-          {isHi ? `मेरे सुझाव (${suggestions.length})` : `My Recommendations (${suggestions.length})`}
+          {isHi ? `मेरे सुझाव (${suggestions.length})` : `Recommendations (${suggestions.length})`}
+        </Link>
+        <Link
+          href="/sales/posters"
+          className={`col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
+            section === 'posters' ? 'bg-navy text-pearl' : 'bg-rose-50 text-rose-800 hover:bg-rose-100'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>{isHi ? `प्रचार पोस्टर (${posters.length})` : `Posters (${posters.length})`}</span>
         </Link>
       </div>
 
@@ -496,8 +586,8 @@ export function SalesPortalContent({
                   )}
                 </div>
 
-                <div className="space-y-1.5 text-center sm:text-left flex-1 text-sm text-navy">
-                  <h2 className="font-heading text-2xl font-bold text-navy">{sales.name}</h2>
+                <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0 text-sm text-navy">
+                  <h2 className="font-heading text-2xl font-bold text-navy break-words">{sales.name}</h2>
                   <p className="text-xs font-semibold text-royal">
                     {isHi ? 'सेल्स एवं विशेषज्ञ समन्वयक (Shiv Astro Group)' : 'Sales & Expert Onboarding Executive'}
                   </p>
@@ -505,7 +595,7 @@ export function SalesPortalContent({
                     <p>
                       <strong>{isHi ? 'मोबाइल:' : 'Contact:'}</strong> {sales.mobile || '-'}
                     </p>
-                    <p>
+                    <p className="break-all">
                       <strong>{isHi ? 'ईमेल:' : 'Email:'}</strong> {sales.email}
                     </p>
                     <p>
@@ -548,6 +638,9 @@ export function SalesPortalContent({
               </div>
 
               <div className="space-y-2 pt-2">
+                <Link href="/sales/posters" className="block w-full text-center px-4 py-2.5 rounded-xl border border-gold/40 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-900">
+                  {isHi ? 'प्रचार पोस्टर डाउनलोड व शेयर करें →' : 'Download & Share Marketing Posters →'}
+                </Link>
                 <Link href="/sales/profile" className="block w-full text-center px-4 py-2.5 rounded-xl border border-gold/40 bg-ivory hover:bg-sand text-xs font-semibold text-navy">
                   {isHi ? 'अपनी प्रोफ़ाइल / आधार / रिज्यूमे अपडेट करें →' : 'Update Profile, Aadhaar & Resume →'}
                 </Link>
@@ -996,6 +1089,130 @@ export function SalesPortalContent({
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION: POSTERS GALLERY (DOWNLOAD & SHARE ON WHATSAPP, INSTAGRAM, FACEBOOK) */}
+      {section === 'posters' && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="font-heading text-2xl font-bold text-navy">
+                {isHi ? 'प्रचार पोस्टर गैलरी (डाउनलोड एवं शेयर)' : 'Marketing Posters (Download & Share)'}
+              </h1>
+              <p className="text-xs sm:text-sm text-navy/70">
+                {isHi
+                  ? 'एडमिन द्वारा अपलोड किए गए सभी पोस्टर डाउनलोड करें और WhatsApp, Instagram व Facebook पर सीधे शेयर करें।'
+                  : 'Download official posters uploaded by Admin and share them directly on WhatsApp, Instagram, and Facebook.'}
+              </p>
+            </div>
+            {shareToast && (
+              <span className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                {shareToast}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {['ALL', 'FESTIVAL', 'SERVICES', 'EVENT', 'OFFER', 'QUOTE', 'GENERAL'].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setPosterCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  posterCategory === cat
+                    ? 'bg-navy text-pearl'
+                    : 'bg-pearl border border-gold/35 text-navy hover:bg-ivory'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {posters.filter((p) => posterCategory === 'ALL' || p.category === posterCategory).length === 0 ? (
+            <div className="bg-pearl border border-gold/35 rounded-2xl p-8 text-center text-sm text-navy/70">
+              {isHi ? 'इस श्रेणी में अभी कोई पोस्टर उपलब्ध नहीं है।' : 'No posters available in this category yet.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {posters
+                .filter((p) => posterCategory === 'ALL' || p.category === posterCategory)
+                .map((p) => {
+                  const title = isHi ? p.titleHi || p.titleEn : p.titleEn;
+                  const caption = (isHi ? p.captionHi || p.captionEn : p.captionEn) || title;
+                  const fullImgUrl = assetUrl(p.imageUrl);
+                  const waText = `${title}\n${caption}\n${fullImgUrl}`;
+                  const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(fullImgUrl)}&quote=${encodeURIComponent(`${title} - ${caption}`)}`;
+
+                  return (
+                    <div key={p.id} className="bg-pearl border border-gold/40 rounded-2xl overflow-hidden shadow-soft flex flex-col">
+                      <div className="relative aspect-[4/3] bg-ivory border-b border-gold/25">
+                        <Image src={fullImgUrl} alt={title} fill className="object-contain p-2" />
+                      </div>
+                      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                        <div>
+                          <span className="inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-sky-soft text-royal">
+                            {p.category}
+                          </span>
+                          <h3 className="font-heading text-lg font-bold text-navy mt-1.5">{title}</h3>
+                          {caption && <p className="text-xs text-navy/75 mt-1 line-clamp-2">{caption}</p>}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gold/20">
+                          <button
+                            type="button"
+                            onClick={() => void downloadPosterFile(p)}
+                            className="gold-btn px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
+                          >
+                            <Download className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isHi ? 'डाउनलोड' : 'Download'}</span>
+                          </button>
+
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-2 rounded-xl bg-emerald text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>WhatsApp</span>
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => void sharePosterNativeOrSocial(p, 'instagram')}
+                            className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#FD1D1D] to-[#F77737] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
+                          >
+                            <Instagram className="w-3.5 h-3.5 shrink-0" />
+                            <span>Instagram</span>
+                          </button>
+
+                          <a
+                            href={fbUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-2 rounded-xl bg-[#1877F2] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
+                          >
+                            <Facebook className="w-3.5 h-3.5 shrink-0" />
+                            <span>Facebook</span>
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => void sharePosterNativeOrSocial(p, 'native')}
+                            className="col-span-2 px-3 py-2 rounded-xl border border-gold/40 bg-ivory text-navy text-xs font-semibold inline-flex items-center justify-center gap-1.5 min-h-[38px]"
+                          >
+                            <Share2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isHi ? 'अन्य ऐप्स पर शेयर करें' : 'Share Image to Any App'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
           )}
         </div>

@@ -10,6 +10,7 @@ import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, A
 import { AdminEvents } from '@/components/admin/AdminEvents';
 import { AdminKundlis } from '@/components/admin/AdminKundlis';
 import { AdminSalesTeam, AdminExpertSuggestions } from '@/components/admin/AdminSalesAndSuggestions';
+import { AdminPosters } from '@/components/admin/AdminPosters';
 import { ExpertPortalContent } from '@/components/ExpertPortalContent';
 
 interface AdminUser {
@@ -26,6 +27,7 @@ type TabKey =
   | 'experts'
   | 'suggestions'
   | 'sales'
+  | 'posters'
   | 'events'
   | 'kundlis'
   | 'books'
@@ -44,6 +46,7 @@ const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = 
   experts: { en: 'Experts', hi: 'विशेषज्ञ' },
   suggestions: { en: 'Expert Suggestions', hi: 'विशेषज्ञ सुझाव', adminOnly: true },
   sales: { en: 'Sales Team', hi: 'सेल्स टीम', adminOnly: true },
+  posters: { en: 'Posters', hi: 'पोस्टर' },
   events: { en: 'Events', hi: 'कार्यक्रम' },
   kundlis: { en: 'Kundlis', hi: 'निर्मित कुंडलियाँ' },
   books: { en: 'Books', hi: 'पुस्तकें' },
@@ -274,14 +277,14 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 content-start items-start">
-        <aside className="lg:col-span-2 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 self-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 content-start items-start overflow-x-hidden">
+        <aside className="lg:col-span-2 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 self-start w-full">
           {visibleTabs.map((k) => (
             <button
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`px-3.5 py-2.5 rounded-xl text-left text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`shrink-0 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
                 tab === k ? 'bg-navy text-pearl' : 'bg-pearl border border-gold/25 text-navy hover:bg-sand/60'
               }`}
             >
@@ -290,12 +293,13 @@ export default function AdminPage() {
           ))}
         </aside>
 
-        <main className="lg:col-span-10">
+        <main className="lg:col-span-10 min-w-0">
           {tab === 'dashboard' && <AdminDashboard lang={lang} onNavigate={(t) => setTab(t)} />}
           {tab === 'bookings' && <AdminBookings lang={lang} />}
           {tab === 'experts' && <AdminExperts lang={lang} />}
           {tab === 'suggestions' && user.role === 'ADMIN' && <AdminExpertSuggestions lang={lang} />}
           {tab === 'sales' && user.role === 'ADMIN' && <AdminSalesTeam lang={lang} />}
+          {tab === 'posters' && <AdminPosters lang={lang} />}
           {tab === 'events' && <AdminEvents lang={lang} />}
           {tab === 'kundlis' && <AdminKundlis lang={lang} />}
           {tab === 'books' && <AdminBooks lang={lang} />}

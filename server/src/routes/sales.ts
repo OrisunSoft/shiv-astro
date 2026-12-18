@@ -214,3 +214,11 @@ salesRouter.post('/suggestions', requireSales, async (req: SalesReq, res: Respon
   });
   res.status(201).json({ suggestion });
 });
+
+salesRouter.get('/posters', requireSales, async (_req: SalesReq, res: Response) => {
+  const posters = await prisma.poster.findMany({
+    where: { active: true },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json({ posters });
+});

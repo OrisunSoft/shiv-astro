@@ -98,7 +98,8 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     { href: '/sales/dashboard', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
     { href: '/sales/profile', label: isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile' },
     { href: '/sales/suggest-expert', label: isHi ? 'विशेषज्ञ सुझाव' : 'Recommend Expert' },
-    { href: '/sales/recommendations', label: isHi ? 'मेरे सुझाव' : 'My Recommendations' }
+    { href: '/sales/recommendations', label: isHi ? 'मेरे सुझाव' : 'My Recommendations' },
+    { href: '/sales/posters', label: isHi ? 'पोस्टर' : 'Posters' }
   ];
 
   const activeLinks = isExpertPortal
