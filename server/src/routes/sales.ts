@@ -1,0 +1,216 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import fs from 'fs';
+import path from 'path';
+import { prisma } from '../lib/prisma.js';
+import { env } from '../lib/env.js';
+import { uploadPublicImage, uploadPrivatePdf } from '../middleware/upload.js';
+
+export const salesRouter = Router();
+export const SALES_COOKIE_NAME = 'shivastro_sales_token';
+
+interface SalesReq extends Request {
+  salesId?: number;
+}
+
+function requireSales(req: SalesReq, res: Response, next: NextFunction) {
+  try {
+    const token = req.cookies?.[SALES_COOKIE_NAME];
+    if (!token) {
+      res.status(401).json({ error: 'Sales login required' });
+      return;
+    }
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { salesId?: number; role?: string };
+    if (decoded?.role !== 'SALES' || !decoded.salesId) {
+      res.status(401).json({ error: 'Sales login required' });
+      return;
+    }
+    req.salesId = decoded.salesId;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired sales session' });
+  }
+}
+
+salesRouter.post('/logout', (_req: Request, res: Response) => {
+  res.clearCookie(SALES_COOKIE_NAME);
+  res.clearCookie('shivastro_token');
+  res.clearCookie('shivastro_csrf');
+  res.json({ ok: true });
+});
+
+salesRouter.get('/me', requireSales, async (req: SalesReq, res: Response) => {
+  const sales = await prisma.salesPerson.findUnique({
+    where: { id: req.salesId },
+    select: {
+      id: true,
+      salesCode: true,
+      name: true,
+      email: true,
+      mobile: true,
+      gender: true,
+      aadhaarNo: true,
+      address: true,
+      city: true,
+      district: true,
+      state: true,
+      pincode: true,
+      resumeSummary: true,
+      resumeUrl: true,
+      photoUrl: true,
+      active: true,
+      createdAt: true
+    }
+  });
+  if (!sales || !sales.active) {
+    res.status(401).json({ error: 'Sales account not found or inactive' });
+    return;
+  }
+  const suggestions = await prisma.expertSuggestion.findMany({
+    where: { salesPersonId: sales.id },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json({ sales, suggestions });
+});
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  gender: z.string().trim().max(20).optional().nullable(),
+  aadhaarNo: z.string().trim().max(20).optional().nullable(),
+  mobile: z.string().trim().max(20).optional().nullable(),
+  email: z.string().trim().email().toLowerCase().optional(),
+  address: z.string().trim().max(500).optional().nullable(),
+  city: z.string().trim().max(100).optional().nullable(),
+  district: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  pincode: z.string().trim().max(12).optional().nullable(),
+  resumeSummary: z.string().trim().max(3000).optional().nullable(),
+  resumeUrl: z.string().trim().max(300).optional().nullable(),
+  photoUrl: z.string().trim().max(300).optional().nullable()
+});
+
+salesRouter.put('/profile', requireSales, async (req: SalesReq, res: Response) => {
+  const parsed = profileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid profile data' });
+    return;
+  }
+  const d = parsed.data;
+  const updated = await prisma.salesPerson.update({
+    where: { id: req.salesId },
+    data: {
+      name: d.name,
+      gender: d.gender ?? null,
+      aadhaarNo: d.aadhaarNo ?? null,
+      mobile: d.mobile ?? null,
+      ...(d.email ? { email: d.email } : {}),
+      address: d.address ?? null,
+      city: d.city ?? null,
+      district: d.district ?? null,
+      state: d.state ?? null,
+      pincode: d.pincode ?? null,
+      resumeSummary: d.resumeSummary ?? null,
+      resumeUrl: d.resumeUrl ?? null,
+      photoUrl: d.photoUrl ?? null
+    },
+    select: {
+      id: true,
+      salesCode: true,
+      name: true,
+      email: true,
+      mobile: true,
+      gender: true,
+      aadhaarNo: true,
+      address: true,
+      city: true,
+      district: true,
+      state: true,
+      pincode: true,
+      resumeSummary: true,
+      resumeUrl: true,
+      photoUrl: true,
+      active: true
+    }
+  });
+  res.json({ sales: updated });
+});
+
+salesRouter.post('/upload-photo', requireSales, uploadPublicImage.single('file'), async (req: SalesReq, res: Response) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'No image file uploaded' });
+    return;
+  }
+  const filename = path.basename(req.file.path);
+  try {
+    const data = fs.readFileSync(req.file.path);
+    await prisma.uploadedAsset.upsert({
+      where: { filename },
+      update: { mimeType: req.file.mimetype, data },
+      create: { filename, mimeType: req.file.mimetype, data }
+    });
+  } catch {
+    // non-fatal
+  }
+  res.json({ url: `/uploads/public/${filename}` });
+});
+
+salesRouter.post('/upload-resume', requireSales, uploadPrivatePdf.single('file'), async (req: SalesReq, res: Response) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'No PDF file uploaded' });
+    return;
+  }
+  const filename = path.basename(req.file.path);
+  res.json({ url: `/uploads/private/${filename}`, filename });
+});
+
+const suggestionSchema = z.object({
+  nameEn: z.string().trim().min(2).max(120),
+  nameHi: z.string().trim().max(120).optional().nullable(),
+  placeCity: z.string().trim().min(2).max(100),
+  district: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  pincode: z.string().trim().max(12).optional().nullable(),
+  contact: z.string().trim().min(6).max(20),
+  email: z.string().trim().email().optional().nullable().or(z.literal('')),
+  specialization: z.string().trim().max(250).optional().nullable(),
+  experienceYears: z.coerce.number().int().min(0).max(80).default(0),
+  languages: z.string().trim().max(150).optional().nullable(),
+  notes: z.string().trim().max(1500).optional().nullable()
+});
+
+salesRouter.get('/suggestions', requireSales, async (req: SalesReq, res: Response) => {
+  const suggestions = await prisma.expertSuggestion.findMany({
+    where: { salesPersonId: req.salesId },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json({ suggestions });
+});
+
+salesRouter.post('/suggestions', requireSales, async (req: SalesReq, res: Response) => {
+  const parsed = suggestionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid suggestion data' });
+    return;
+  }
+  const d = parsed.data;
+  const suggestion = await prisma.expertSuggestion.create({
+    data: {
+      salesPersonId: req.salesId!,
+      nameEn: d.nameEn,
+      nameHi: d.nameHi || null,
+      placeCity: d.placeCity,
+      district: d.district || null,
+      state: d.state || null,
+      pincode: d.pincode || null,
+      contact: d.contact,
+      email: d.email || null,
+      specialization: d.specialization || null,
+      experienceYears: d.experienceYears,
+      languages: d.languages || null,
+      notes: d.notes || null,
+      status: 'PENDING'
+    }
+  });
+  res.status(201).json({ suggestion });
+});

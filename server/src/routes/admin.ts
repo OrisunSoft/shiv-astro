@@ -1206,3 +1206,261 @@ adminRouter.delete('/events/:id', async (req, res, next) => {
     next(err);
   }
 });
+
+// ---------------- SALES TEAM MANAGEMENT ----------------
+const salesCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().toLowerCase(),
+  password: z.string().min(6).max(100),
+  mobile: z.string().trim().max(20).optional().nullable(),
+  gender: z.string().trim().max(20).optional().nullable(),
+  aadhaarNo: z.string().trim().max(20).optional().nullable(),
+  address: z.string().trim().max(500).optional().nullable(),
+  city: z.string().trim().max(100).optional().nullable(),
+  district: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  pincode: z.string().trim().max(12).optional().nullable(),
+  active: z.boolean().optional().default(true)
+});
+
+adminRouter.get('/sales', async (_req, res, next) => {
+  try {
+    const sales = await prisma.salesPerson.findMany({
+      orderBy: { id: 'desc' },
+      select: {
+        id: true,
+        salesCode: true,
+        name: true,
+        email: true,
+        mobile: true,
+        gender: true,
+        aadhaarNo: true,
+        address: true,
+        city: true,
+        district: true,
+        state: true,
+        pincode: true,
+        resumeSummary: true,
+        resumeUrl: true,
+        photoUrl: true,
+        active: true,
+        createdAt: true,
+        _count: { select: { suggestions: true } }
+      }
+    });
+    res.json({ sales });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/sales', async (req, res, next) => {
+  try {
+    const parsed = salesCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid sales person data' });
+      return;
+    }
+    const d = parsed.data;
+    const exists = await prisma.salesPerson.findUnique({ where: { email: d.email } });
+    if (exists) {
+      res.status(409).json({ error: 'Email already registered for a sales person' });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(d.password, 10);
+    const total = await prisma.salesPerson.count();
+    const salesCode = `SAG-SLS-${String(total + 1).padStart(3, '0')}`;
+    const sales = await prisma.salesPerson.create({
+      data: {
+        salesCode,
+        name: d.name,
+        email: d.email,
+        passwordHash,
+        mobile: d.mobile || null,
+        gender: d.gender || null,
+        aadhaarNo: d.aadhaarNo || null,
+        address: d.address || null,
+        city: d.city || null,
+        district: d.district || null,
+        state: d.state || null,
+        pincode: d.pincode || null,
+        active: d.active
+      },
+      select: {
+        id: true,
+        salesCode: true,
+        name: true,
+        email: true,
+        mobile: true,
+        gender: true,
+        aadhaarNo: true,
+        address: true,
+        city: true,
+        district: true,
+        state: true,
+        pincode: true,
+        active: true,
+        createdAt: true
+      }
+    });
+    res.status(201).json({ sales });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/sales/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const { name, email, password, mobile, gender, aadhaarNo, address, city, district, state, pincode, active } = req.body as Record<string, unknown>;
+    const updateData: Record<string, unknown> = {};
+    if (typeof name === 'string' && name.trim()) updateData.name = name.trim();
+    if (typeof email === 'string' && email.trim()) updateData.email = email.trim().toLowerCase();
+    if (typeof mobile === 'string') updateData.mobile = mobile.trim() || null;
+    if (typeof gender === 'string') updateData.gender = gender.trim() || null;
+    if (typeof aadhaarNo === 'string') updateData.aadhaarNo = aadhaarNo.trim() || null;
+    if (typeof address === 'string') updateData.address = address.trim() || null;
+    if (typeof city === 'string') updateData.city = city.trim() || null;
+    if (typeof district === 'string') updateData.district = district.trim() || null;
+    if (typeof state === 'string') updateData.state = state.trim() || null;
+    if (typeof pincode === 'string') updateData.pincode = pincode.trim() || null;
+    if (typeof active === 'boolean') updateData.active = active;
+    if (typeof password === 'string' && password.trim().length >= 6) {
+      updateData.passwordHash = await bcrypt.hash(password.trim(), 10);
+    }
+    const sales = await prisma.salesPerson.update({
+      where: { id },
+      data: updateData,
+      select: {
+        id: true,
+        salesCode: true,
+        name: true,
+        email: true,
+        mobile: true,
+        gender: true,
+        aadhaarNo: true,
+        address: true,
+        city: true,
+        district: true,
+        state: true,
+        pincode: true,
+        active: true
+      }
+    });
+    res.json({ sales });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/sales/:id', async (req, res, next) => {
+  try {
+    await prisma.salesPerson.delete({ where: { id: Number(req.params.id) } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------- EXPERT SUGGESTIONS (FROM SALES) ----------------
+adminRouter.get('/suggestions', async (_req, res, next) => {
+  try {
+    const suggestions = await prisma.expertSuggestion.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        salesPerson: {
+          select: { id: true, name: true, salesCode: true, email: true, mobile: true }
+        }
+      }
+    });
+    res.json({ suggestions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const acceptSuggestionSchema = z.object({
+  username: z.string().trim().min(3).max(120),
+  password: z.string().min(6).max(100),
+  adminNotes: z.string().trim().max(1000).optional().nullable()
+});
+
+adminRouter.post('/suggestions/:id/accept', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = acceptSuggestionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Username and password (min 6 chars) required' });
+      return;
+    }
+    const suggestion = await prisma.expertSuggestion.findUnique({ where: { id } });
+    if (!suggestion) {
+      res.status(404).json({ error: 'Suggestion not found' });
+      return;
+    }
+    const cleanEmail = parsed.data.username.toLowerCase();
+    const existingExpert = await prisma.expert.findFirst({ where: { email: cleanEmail } });
+    if (existingExpert) {
+      res.status(409).json({ error: 'An expert with this username/email already exists' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    const expertCount = await prisma.expert.count();
+    const expertCode = `SAG-EXP-${String(expertCount + 1).padStart(3, '0')}`;
+
+    const expert = await prisma.expert.create({
+      data: {
+        expertCode,
+        email: cleanEmail,
+        passwordHash,
+        nameEn: suggestion.nameEn,
+        nameHi: suggestion.nameHi || suggestion.nameEn,
+        specialityEn: suggestion.specialization || 'Vedic Jyotish & Consultation',
+        specialityHi: suggestion.specialization || 'वैदिक ज्योतिष एवं परामर्श',
+        bioEn: `${suggestion.nameEn} from ${suggestion.placeCity}${suggestion.state ? `, ${suggestion.state}` : ''}. ${suggestion.notes || ''}`.trim(),
+        bioHi: `${suggestion.nameHi || suggestion.nameEn} (${suggestion.placeCity}${suggestion.state ? `, ${suggestion.state}` : ''})। ${suggestion.notes || ''}`.trim(),
+        experienceYears: suggestion.experienceYears || 0,
+        languages: suggestion.languages || 'Hindi, English',
+        whatsapp: suggestion.contact,
+        active: true,
+        featured: false
+      }
+    });
+
+    const updated = await prisma.expertSuggestion.update({
+      where: { id },
+      data: {
+        status: 'ACCEPTED',
+        adminNotes: parsed.data.adminNotes || null,
+        createdExpertId: expert.id,
+        createdUsername: cleanEmail,
+        createdPassword: parsed.data.password
+      },
+      include: {
+        salesPerson: { select: { id: true, name: true, salesCode: true, email: true, mobile: true } }
+      }
+    });
+
+    res.json({ suggestion: updated, expert });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/suggestions/:id/reject', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const adminNotes = typeof req.body?.adminNotes === 'string' ? req.body.adminNotes.trim() : null;
+    const updated = await prisma.expertSuggestion.update({
+      where: { id },
+      data: { status: 'REJECTED', adminNotes },
+      include: {
+        salesPerson: { select: { id: true, name: true, salesCode: true, email: true, mobile: true } }
+      }
+    });
+    res.json({ suggestion: updated });
+  } catch (err) {
+    next(err);
+  }
+});

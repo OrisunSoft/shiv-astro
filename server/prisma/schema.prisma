@@ -283,3 +283,58 @@ model UploadedAsset {
   data      Bytes    @db.LongBlob
   createdAt DateTime @default(now())
 }
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model SalesPerson {
+  id            Int                @id @default(autoincrement())
+  salesCode     String             @unique
+  name          String
+  email         String             @unique
+  passwordHash  String
+  mobile        String?
+  gender        String?
+  aadhaarNo     String?
+  address       String?            @db.Text
+  city          String?
+  district      String?
+  state         String?
+  pincode       String?
+  resumeSummary String?            @db.Text
+  resumeUrl     String?
+  photoUrl      String?
+  active        Boolean            @default(true)
+  suggestions   ExpertSuggestion[]
+  createdAt     DateTime           @default(now())
+}
+
+model ExpertSuggestion {
+  id               Int              @id @default(autoincrement())
+  salesPersonId    Int
+  salesPerson      SalesPerson      @relation(fields: [salesPersonId], references: [id], onDelete: Cascade)
+  nameEn           String
+  nameHi           String?
+  placeCity        String
+  district         String?
+  state            String?
+  pincode          String?
+  contact          String
+  email            String?
+  specialization   String?
+  experienceYears  Int              @default(0)
+  languages        String?
+  notes            String?          @db.Text
+  status           SuggestionStatus @default(PENDING)
+  adminNotes       String?          @db.Text
+  createdExpertId  Int?
+  createdUsername  String?
+  createdPassword  String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}

@@ -11,6 +11,7 @@ import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
 import { kundliRouter } from './routes/kundli.js';
 import { portalRouter } from './routes/portal.js';
+import { salesRouter } from './routes/sales.js';
 import { bootstrapPortalData } from './lib/bootstrap.js';
 
 const app = express();
@@ -68,6 +69,7 @@ app.get('/uploads/public/:filename', async (req, res, next) => {
 app.use('/api', publicRouter);
 app.use('/api', kundliRouter);
 app.use('/api', portalRouter);
+app.use('/api/sales', salesRouter);
 app.use('/api/admin', adminRouter);
 
 // Serve Next.js frontend on the same domain when web/.next is built

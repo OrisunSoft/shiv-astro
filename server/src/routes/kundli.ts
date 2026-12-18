@@ -84,8 +84,12 @@ kundliRouter.post('/kundli', kundliLimiter, async (req: Request, res: Response) 
 
   try {
     const chart = await calculateKundli(parsed.data);
-    const reading = await generateKundliReading(chart, parsed.data.language);
-    const payload = { ...chart, reading };
+    const [reading_hi, reading_en] = await Promise.all([
+      generateKundliReading(chart, 'hi'),
+      generateKundliReading(chart, 'en')
+    ]);
+    const reading = parsed.data.language === 'hi' ? reading_hi : reading_en;
+    const payload = { ...chart, reading, reading_hi, reading_en };
 
     let savedId: number | null = null;
     if (parsed.data.save !== false) {

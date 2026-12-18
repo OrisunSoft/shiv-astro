@@ -247,6 +247,8 @@ export interface KundliResponse {
   transits?: KundliTransit[];
   reports?: Record<string, KundliReportTile>;
   reading: string;
+  reading_hi?: string;
+  reading_en?: string;
   savedId?: number | null;
 }
 

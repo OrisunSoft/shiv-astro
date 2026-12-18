@@ -20,6 +20,7 @@ const authLimiter = rateLimit({
 
 export const CUSTOMER_COOKIE_NAME = 'shivastro_customer_token';
 export const EXPERT_COOKIE_NAME = 'shivastro_expert_token';
+export const SALES_COOKIE_NAME = 'shivastro_sales_token';
 
 function cookieOpts() {
   return {
@@ -66,6 +67,7 @@ portalRouter.post('/auth/login', authLimiter, async (req: Request, res: Response
     const csrfToken = crypto.randomBytes(24).toString('hex');
     res.clearCookie(CUSTOMER_COOKIE_NAME);
     res.clearCookie(EXPERT_COOKIE_NAME);
+    res.clearCookie(SALES_COOKIE_NAME);
     res.cookie(AUTH_COOKIE_NAME, token, opts);
     res.cookie(CSRF_COOKIE_NAME, csrfToken, { ...opts, httpOnly: false });
     res.json({
@@ -108,6 +110,38 @@ portalRouter.post('/auth/login', authLimiter, async (req: Request, res: Response
         email: expert.email || expert.expertCode || '',
         expertCode: expert.expertCode,
         role: 'EXPERT'
+      },
+      csrfToken
+    });
+    return;
+  }
+
+  // 2b. Check SalesPerson (by email or salesCode)
+  const salesPerson = await prisma.salesPerson.findFirst({
+    where: {
+      OR: [{ email: identifier.toLowerCase() }, { salesCode: identifier.toUpperCase() }]
+    }
+  });
+  if (salesPerson && salesPerson.active && (await bcrypt.compare(password, salesPerson.passwordHash))) {
+    const salesToken = jwt.sign(
+      { salesId: salesPerson.id, email: salesPerson.email, role: 'SALES' },
+      env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    const csrfToken = crypto.randomBytes(24).toString('hex');
+    res.clearCookie(CUSTOMER_COOKIE_NAME);
+    res.clearCookie(EXPERT_COOKIE_NAME);
+    res.clearCookie(AUTH_COOKIE_NAME);
+    res.cookie(SALES_COOKIE_NAME, salesToken, opts);
+    res.cookie(CSRF_COOKIE_NAME, csrfToken, { ...opts, httpOnly: false });
+    res.json({
+      role: 'SALES',
+      user: {
+        id: salesPerson.id,
+        name: salesPerson.name,
+        email: salesPerson.email,
+        salesCode: salesPerson.salesCode,
+        role: 'SALES'
       },
       csrfToken
     });

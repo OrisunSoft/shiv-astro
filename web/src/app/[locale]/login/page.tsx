@@ -38,6 +38,8 @@ export default function UnifiedLoginPage() {
         window.location.href = '/admin';
       } else if (data.role === 'EXPERT') {
         router.push('/expert/dashboard');
+      } else if (data.role === 'SALES') {
+        router.push('/sales/dashboard');
       } else {
         router.push('/account');
       }

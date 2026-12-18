@@ -30,7 +30,11 @@ export function KundliWorkspace({
   externalData?: KundliResponse | null;
   onGenerated?: () => void;
 }) {
-  const isHi = locale === 'hi';
+  const [chartLang, setChartLang] = useState<'hi' | 'en'>(locale === 'hi' ? 'hi' : 'en');
+  useEffect(() => {
+    setChartLang(locale === 'hi' ? 'hi' : 'en');
+  }, [locale]);
+  const isHi = chartLang === 'hi';
 
   const [name, setName] = useState(isHi ? 'आरव शर्मा' : 'Aarav Sharma');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
@@ -269,6 +273,26 @@ export function KundliWorkspace({
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-full bg-[#FAF8F5] border border-[#C88A2E]/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setChartLang('hi')}
+                  className={`px-3 py-1 rounded-full font-semibold transition-colors ${
+                    isHi ? 'bg-[#1E2433] text-white' : 'text-[#1E2433]'
+                  }`}
+                >
+                  हिंदी
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartLang('en')}
+                  className={`px-3 py-1 rounded-full font-semibold transition-colors ${
+                    !isHi ? 'bg-[#1E2433] text-white' : 'text-[#1E2433]'
+                  }`}
+                >
+                  English
+                </button>
+              </div>
               {data && (
                 <button
                   type="button"
@@ -552,7 +576,7 @@ export function KundliWorkspace({
                   chartTitle={activeChartTitle}
                   lagnaSign={activeLagnaSign}
                   layout={layout}
-                  locale={locale}
+                  locale={chartLang}
                   useD9Degrees={chartTab === 'd9'}
                 />
               </div>
@@ -738,7 +762,7 @@ export function KundliWorkspace({
 
                 {detailTab === 'reading' && (
                   <div className="bg-[#FAF8F5] border border-[#C88A2E]/30 rounded-xl p-4 sm:p-5 text-sm leading-relaxed text-[#1E2433] whitespace-pre-line">
-                    {data.reading}
+                    {isHi ? data.reading_hi || data.reading : data.reading_en || data.reading}
                   </div>
                 )}
               </div>

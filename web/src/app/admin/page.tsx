@@ -9,6 +9,7 @@ import { AdminBooks, AdminExperts, AdminProducts } from '@/components/admin/Admi
 import { AdminBlog, AdminOrders, AdminPages, AdminSettings, AdminTestimonials, AdminUsers } from '@/components/admin/AdminContentAndSettings';
 import { AdminEvents } from '@/components/admin/AdminEvents';
 import { AdminKundlis } from '@/components/admin/AdminKundlis';
+import { AdminSalesTeam, AdminExpertSuggestions } from '@/components/admin/AdminSalesAndSuggestions';
 import { ExpertPortalContent } from '@/components/ExpertPortalContent';
 
 interface AdminUser {
@@ -23,6 +24,8 @@ type TabKey =
   | 'dashboard'
   | 'bookings'
   | 'experts'
+  | 'suggestions'
+  | 'sales'
   | 'events'
   | 'kundlis'
   | 'books'
@@ -39,6 +42,8 @@ const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = 
   dashboard: { en: 'Dashboard', hi: 'डैशबोर्ड' },
   bookings: { en: 'Bookings', hi: 'बुकिंग्स' },
   experts: { en: 'Experts', hi: 'विशेषज्ञ' },
+  suggestions: { en: 'Expert Suggestions', hi: 'विशेषज्ञ सुझाव', adminOnly: true },
+  sales: { en: 'Sales Team', hi: 'सेल्स टीम', adminOnly: true },
   events: { en: 'Events', hi: 'कार्यक्रम' },
   kundlis: { en: 'Kundlis', hi: 'निर्मित कुंडलियाँ' },
   books: { en: 'Books', hi: 'पुस्तकें' },
@@ -80,6 +85,10 @@ export default function AdminPage() {
       });
       if (res.role === 'CUSTOMER' || res.user?.role === ('CUSTOMER' as unknown)) {
         window.location.href = '/hi/account';
+        return;
+      }
+      if (res.role === 'SALES' || res.user?.role === ('SALES' as unknown)) {
+        window.location.href = '/hi/sales/dashboard';
         return;
       }
       setUser(res.user);
@@ -285,6 +294,8 @@ export default function AdminPage() {
           {tab === 'dashboard' && <AdminDashboard lang={lang} onNavigate={(t) => setTab(t)} />}
           {tab === 'bookings' && <AdminBookings lang={lang} />}
           {tab === 'experts' && <AdminExperts lang={lang} />}
+          {tab === 'suggestions' && user.role === 'ADMIN' && <AdminExpertSuggestions lang={lang} />}
+          {tab === 'sales' && user.role === 'ADMIN' && <AdminSalesTeam lang={lang} />}
           {tab === 'events' && <AdminEvents lang={lang} />}
           {tab === 'kundlis' && <AdminKundlis lang={lang} />}
           {tab === 'books' && <AdminBooks lang={lang} />}

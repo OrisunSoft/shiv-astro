@@ -15,6 +15,7 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
   const [customerLoggedIn, setCustomerLoggedIn] = useState(false);
 
   const isExpertPortal = pathname.startsWith('/expert/') && !pathname.startsWith('/expert/login');
+  const isSalesPortal = pathname.startsWith('/sales/');
   const isCustomerPortalPath = pathname.startsWith('/account');
   const isHi = locale === 'hi';
 
@@ -60,6 +61,12 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     router.push('/');
   };
 
+  const handleSalesLogout = async () => {
+    await fetch(`${API_URL}/api/sales/logout`, { method: 'POST', credentials: 'include' });
+    setOpen(false);
+    router.push('/');
+  };
+
   const showCustomerPortalNav = customerLoggedIn || isCustomerPortalPath;
 
   const publicLinks = [
@@ -87,13 +94,28 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     { href: '/expert/scanner', label: isHi ? 'स्कैनर' : 'QR' }
   ];
 
+  const salesPortalLinks = [
+    { href: '/sales/dashboard', label: isHi ? 'आईडी कार्ड' : 'ID Card' },
+    { href: '/sales/profile', label: isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile' },
+    { href: '/sales/suggest-expert', label: isHi ? 'विशेषज्ञ सुझाव' : 'Recommend Expert' },
+    { href: '/sales/recommendations', label: isHi ? 'मेरे सुझाव' : 'My Recommendations' }
+  ];
+
   const activeLinks = isExpertPortal
     ? expertPortalLinks
+    : isSalesPortal
+    ? salesPortalLinks
     : showCustomerPortalNav
     ? customerPortalLinks
     : publicLinks;
 
-  const brandHref = isExpertPortal ? '/expert/dashboard' : showCustomerPortalNav ? '/account' : '/';
+  const brandHref = isExpertPortal
+    ? '/expert/dashboard'
+    : isSalesPortal
+    ? '/sales/dashboard'
+    : showCustomerPortalNav
+    ? '/account'
+    : '/';
 
   return (
     <header className="sticky top-0 z-40 bg-[#FFFCF5]/95 backdrop-blur-md border-b border-gold/30">
@@ -158,6 +180,15 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
             <button
               type="button"
               onClick={handleExpertLogout}
+              className="px-4 py-2 rounded-full border border-ruby/40 text-ruby text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-ruby/10 min-h-[40px]"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isHi ? 'लॉगआउट' : 'Logout'}
+            </button>
+          ) : isSalesPortal ? (
+            <button
+              type="button"
+              onClick={handleSalesLogout}
               className="px-4 py-2 rounded-full border border-ruby/40 text-ruby text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-ruby/10 min-h-[40px]"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -259,6 +290,15 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
             <button
               type="button"
               onClick={handleExpertLogout}
+              className="w-full text-center px-4 py-2.5 rounded-full text-xs mt-2 min-h-[40px] border border-ruby/40 text-ruby font-semibold flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isHi ? 'लॉगआउट' : 'Logout'}
+            </button>
+          ) : isSalesPortal ? (
+            <button
+              type="button"
+              onClick={handleSalesLogout}
               className="w-full text-center px-4 py-2.5 rounded-full text-xs mt-2 min-h-[40px] border border-ruby/40 text-ruby font-semibold flex items-center justify-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
