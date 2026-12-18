@@ -8,16 +8,13 @@ import {
   Clock,
   Copy,
   Download,
-  Facebook,
   FileText,
   Image as ImageIcon,
-  Instagram,
   MapPin,
   MessageCircle,
   Phone,
   Printer,
   Send,
-  Share2,
   Upload,
   User,
   UserPlus,
@@ -125,7 +122,6 @@ export function SalesPortalContent({
   const [suggestions, setSuggestions] = useState<ExpertSuggestionItem[]>([]);
   const [posters, setPosters] = useState<SalesPosterItem[]>([]);
   const [posterCategory, setPosterCategory] = useState<string>('ALL');
-  const [shareToast, setShareToast] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -428,62 +424,6 @@ export function SalesPortalContent({
   const logoSrc = isHi ? '/assets/logo-hi.png' : '/assets/logo-en.png';
   const acceptedCount = suggestions.filter((s) => s.status === 'ACCEPTED').length;
   const pendingCount = suggestions.filter((s) => s.status === 'PENDING').length;
-
-  const downloadPosterFile = async (poster: SalesPosterItem) => {
-    const fullUrl = assetUrl(poster.imageUrl);
-    try {
-      const res = await fetch(fullUrl);
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objUrl;
-      const ext = poster.imageUrl.split('.').pop()?.split('?')[0] || 'png';
-      a.download = `ShivAstro-Poster-${poster.id}.${ext}`;
-      a.click();
-      URL.revokeObjectURL(objUrl);
-    } catch {
-      window.open(fullUrl, '_blank', 'noopener,noreferrer');
-    }
-  };
-
-  const sharePosterNativeOrSocial = async (poster: SalesPosterItem, platform: 'instagram' | 'native') => {
-    const title = isHi ? poster.titleHi || poster.titleEn : poster.titleEn;
-    const caption = (isHi ? poster.captionHi || poster.captionEn : poster.captionEn) || title;
-    const fullUrl = assetUrl(poster.imageUrl);
-    const shareText = `${title}\n${caption}\n${fullUrl}`;
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        const res = await fetch(fullUrl);
-        const blob = await res.blob();
-        const file = new File([blob], `shivastro-poster-${poster.id}.png`, { type: blob.type || 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title, text: `${title}\n${caption}` });
-          return;
-        }
-        await navigator.share({ title, text: caption, url: fullUrl });
-        return;
-      } catch {
-        // fallback below
-      }
-    }
-
-    await downloadPosterFile(poster);
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(shareText).catch(() => {});
-    }
-    if (platform === 'instagram') {
-      setShareToast(
-        isHi
-          ? 'पोस्टर डाउनलोड व कैप्शन कॉपी हो गया! Instagram पर पेस्ट करें।'
-          : 'Poster downloaded & caption copied! Paste into Instagram.'
-      );
-      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
-    } else {
-      setShareToast(isHi ? 'पोस्टर डाउनलोड व कैप्शन कॉपी हो गया!' : 'Poster downloaded & caption copied!');
-    }
-    setTimeout(() => setShareToast(''), 4000);
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 overflow-x-hidden">
@@ -1094,25 +1034,18 @@ export function SalesPortalContent({
         </div>
       )}
 
-      {/* SECTION: POSTERS GALLERY (DOWNLOAD & SHARE ON WHATSAPP, INSTAGRAM, FACEBOOK) */}
+      {/* SECTION: POSTERS GALLERY (DOWNLOAD ONLY) */}
       {section === 'posters' && (
         <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h1 className="font-heading text-2xl font-bold text-navy">
-                {isHi ? 'प्रचार पोस्टर गैलरी (डाउनलोड एवं शेयर)' : 'Marketing Posters (Download & Share)'}
-              </h1>
-              <p className="text-xs sm:text-sm text-navy/70">
-                {isHi
-                  ? 'एडमिन द्वारा अपलोड किए गए सभी पोस्टर डाउनलोड करें और WhatsApp, Instagram व Facebook पर सीधे शेयर करें।'
-                  : 'Download official posters uploaded by Admin and share them directly on WhatsApp, Instagram, and Facebook.'}
-              </p>
-            </div>
-            {shareToast && (
-              <span className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-                {shareToast}
-              </span>
-            )}
+          <div>
+            <h1 className="font-heading text-2xl font-bold text-navy">
+              {isHi ? 'प्रचार पोस्टर गैलरी (डाउनलोड)' : 'Marketing Posters (Download)'}
+            </h1>
+            <p className="text-xs sm:text-sm text-navy/70">
+              {isHi
+                ? 'एडमिन द्वारा अपलोड किए गए सभी पोस्टर इमेज सीधे अपने मोबाइल या कंप्यूटर में डाउनलोड करें।'
+                : 'Download official poster images uploaded by Admin directly to your device.'}
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -1144,8 +1077,6 @@ export function SalesPortalContent({
                   const title = isHi ? p.titleHi || p.titleEn : p.titleEn;
                   const caption = (isHi ? p.captionHi || p.captionEn : p.captionEn) || title;
                   const fullImgUrl = assetUrl(p.imageUrl);
-                  const waText = `${title}\n${caption}\n${fullImgUrl}`;
-                  const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(fullImgUrl)}&quote=${encodeURIComponent(`${title} - ${caption}`)}`;
 
                   return (
                     <div key={p.id} className="bg-pearl border border-gold/40 rounded-2xl overflow-hidden shadow-soft flex flex-col">
@@ -1161,53 +1092,15 @@ export function SalesPortalContent({
                           {caption && <p className="text-xs text-navy/75 mt-1 line-clamp-2">{caption}</p>}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gold/20">
-                          <button
-                            type="button"
-                            onClick={() => void downloadPosterFile(p)}
-                            className="gold-btn px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
-                          >
-                            <Download className="w-3.5 h-3.5 shrink-0" />
-                            <span>{isHi ? 'डाउनलोड' : 'Download'}</span>
-                          </button>
-
+                        <div className="pt-2 border-t border-gold/20">
                           <a
-                            href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-3 py-2 rounded-xl bg-emerald text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
+                            href={`${API_URL}/api/sales/posters/${p.id}/download`}
+                            download
+                            className="gold-btn w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 min-h-[44px]"
                           >
-                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>WhatsApp</span>
+                            <Download className="w-4 h-4 shrink-0" />
+                            <span>{isHi ? 'पोस्टर इमेज डाउनलोड करें' : 'Download Poster Image'}</span>
                           </a>
-
-                          <button
-                            type="button"
-                            onClick={() => void sharePosterNativeOrSocial(p, 'instagram')}
-                            className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#FD1D1D] to-[#F77737] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
-                          >
-                            <Instagram className="w-3.5 h-3.5 shrink-0" />
-                            <span>Instagram</span>
-                          </button>
-
-                          <a
-                            href={fbUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-3 py-2 rounded-xl bg-[#1877F2] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 min-h-[40px]"
-                          >
-                            <Facebook className="w-3.5 h-3.5 shrink-0" />
-                            <span>Facebook</span>
-                          </a>
-
-                          <button
-                            type="button"
-                            onClick={() => void sharePosterNativeOrSocial(p, 'native')}
-                            className="col-span-2 px-3 py-2 rounded-xl border border-gold/40 bg-ivory text-navy text-xs font-semibold inline-flex items-center justify-center gap-1.5 min-h-[38px]"
-                          >
-                            <Share2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>{isHi ? 'अन्य ऐप्स पर शेयर करें' : 'Share Image to Any App'}</span>
-                          </button>
                         </div>
                       </div>
                     </div>

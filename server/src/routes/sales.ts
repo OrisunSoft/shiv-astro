@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
-import { uploadPublicImage, uploadPrivatePdf } from '../middleware/upload.js';
+import { uploadPublicImage, uploadPrivatePdf, publicDir } from '../middleware/upload.js';
 
 export const salesRouter = Router();
 export const SALES_COOKIE_NAME = 'shivastro_sales_token';
@@ -221,4 +221,49 @@ salesRouter.get('/posters', requireSales, async (_req: SalesReq, res: Response) 
     orderBy: { createdAt: 'desc' }
   });
   res.json({ posters });
+});
+
+salesRouter.get('/posters/:id/download', requireSales, async (req: SalesReq, res: Response) => {
+  const poster = await prisma.poster.findUnique({ where: { id: Number(req.params.id) } });
+  if (!poster) {
+    res.status(404).json({ error: 'Poster not found' });
+    return;
+  }
+  const cleanUrl = poster.imageUrl.split('?')[0];
+  const filename = path.basename(cleanUrl);
+  const ext = path.extname(filename) || '.png';
+  const downloadName = `ShivAstro-Poster-${poster.id}${ext}`;
+
+  // 1. Check publicDir (/uploads/public/...)
+  const diskFile = path.join(publicDir, filename);
+  if (fs.existsSync(diskFile)) {
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    res.sendFile(path.resolve(diskFile));
+    return;
+  }
+
+  // 2. Check UploadedAsset table in MySQL
+  const asset = await prisma.uploadedAsset.findUnique({ where: { filename } });
+  if (asset) {
+    res.setHeader('Content-Type', asset.mimeType || 'image/png');
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    res.send(Buffer.from(asset.data));
+    return;
+  }
+
+  // 3. Check web/public static assets (e.g. /assets/logo-hi.png)
+  if (cleanUrl.startsWith('/')) {
+    const webAssetCandidates = [
+      path.resolve(process.cwd(), '../web/public', cleanUrl.slice(1)),
+      path.resolve(process.cwd(), 'web/public', cleanUrl.slice(1))
+    ];
+    const foundStatic = webAssetCandidates.find((p) => fs.existsSync(p));
+    if (foundStatic) {
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+      res.sendFile(foundStatic);
+      return;
+    }
+  }
+
+  res.status(404).json({ error: 'Poster image file not found' });
 });
