@@ -7,6 +7,9 @@ import { FALLBACK_BOOKS } from '@/lib/fallbackData';
 import { Heading } from '@/components/Heading';
 import { BookDetailClient } from '@/components/BookDetailClient';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function BookDetailPage({
   params: { locale, slug }
 }: {

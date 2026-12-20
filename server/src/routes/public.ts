@@ -496,9 +496,11 @@ publicRouter.get('/books/:slug/free-download', async (req, res, next) => {
       res.redirect(302, encodeURI(fileRef));
       return;
     }
-    const resolved = path.join(privateDir, path.basename(fileRef));
-    const fallback = path.join(publicDir, path.basename(fileRef));
-    const finalPath = fs.existsSync(resolved) ? resolved : fallback;
+    const base = path.basename(fileRef);
+    const resolved = path.join(privateDir, base);
+    const repoPrivate = path.resolve(process.cwd(), 'uploads/private', base);
+    const fallback = path.join(publicDir, base);
+    const finalPath = fs.existsSync(resolved) ? resolved : fs.existsSync(repoPrivate) ? repoPrivate : fallback;
     if (!fs.existsSync(finalPath)) {
       res.status(404).json({ error: 'PDF file missing on server' });
       return;

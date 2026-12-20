@@ -7,6 +7,9 @@ import { Book } from '@/lib/types';
 import { FALLBACK_BOOKS } from '@/lib/fallbackData';
 import { Heading } from '@/components/Heading';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function BooksPage({ params: { locale } }: { params: { locale: string } }) {
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'books' });
