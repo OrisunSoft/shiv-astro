@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { KundliHouse, KundliPlanet } from '@/lib/types';
@@ -78,7 +78,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
 
   const getPlanetParts = (planetId: string) => {
     const p = planets.find((item) => item.id === planetId);
-    if (!p) return { label: planetId, deg: '', color: '#1E2433', retro: '' };
+    if (!p) return { label: planetId, deg: '', color: '#1C1917', retro: '' };
     const base = isHi ? p.abbr_hi : p.abbr_en;
     const retro = p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? (isHi ? 'व' : 'R') : '';
     const degVal = useD9Degrees
@@ -88,7 +88,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
     return {
       label: base,
       deg: useD9Degrees ? '' : degStr,
-      color: PLANET_COLORS[p.id] || '#1E2433',
+      color: PLANET_COLORS[p.id] || '#1C1917',
       retro
     };
   };
@@ -104,7 +104,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
     <div className="space-y-3">
       <div className="relative bg-white border border-[#EA580C]/40 rounded-2xl p-2 sm:p-3 shadow-soft overflow-hidden">
         <div className="flex items-center justify-between px-2 pb-2">
-          <span className="text-xs sm:text-sm font-bold text-[#1E2433] tracking-wide">{chartTitle}</span>
+          <span className="text-xs sm:text-sm font-bold text-[#1C1917] tracking-wide">{chartTitle}</span>
           <span className="text-[11px] font-medium text-[#EA580C]">
             {isHi ? 'भाव पर टैप करें' : 'Tap any house'}
           </span>
@@ -210,7 +210,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
                 ))}
                 {/* Center Info Box */}
                 <rect x="100" y="100" width="200" height="200" fill="rgba(255,252,245,0.6)" stroke="#EA580C" strokeWidth="1.25" />
-                <text x="200" y="188" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1E2433">
+                <text x="200" y="188" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1C1917">
                   {chartTitle}
                 </text>
                 <text x="200" y="210" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#EA580C">
@@ -292,7 +292,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
 
       {/* Selected House Details */}
       {activeHouse && (
-        <div className="bg-white border border-[#EA580C]/25 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#1E2433] shadow-sm">
+        <div className="bg-white border border-[#EA580C]/25 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#1C1917] shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="font-bold text-[#EA580C]">
@@ -313,7 +313,7 @@ export function KundliSvgChart({ houses, planets, chartTitle, lagnaSign, layout,
               {activePlanets.map((p) => (
                 <span
                   key={p.id}
-                  style={{ color: PLANET_COLORS[p.id] || '#1E2433' }}
+                  style={{ color: PLANET_COLORS[p.id] || '#1C1917' }}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50/70 border border-orange-200 text-xs font-semibold"
                 >
                   {isHi ? p.name_hi : p.name_en} ({p.dms})

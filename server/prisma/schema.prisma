@@ -61,47 +61,63 @@ model Expert {
   bioEn           String?        @db.Text
   bioHi           String?        @db.Text
   photoUrl        String?
+  certificateUrl  String?
   experienceYears Int            @default(0)
   languages       String?
   whatsapp        String?
-  rating          Decimal        @default(5.0) @db.Decimal(2, 1)
-  featured        Boolean        @default(false)
-  active          Boolean        @default(true)
-  sortOrder       Int            @default(0)
-  consultations   Consultation[]
-  events          EventExpert[]
-  createdAt       DateTime       @default(now())
+  rating             Decimal             @default(5.0) @db.Decimal(2, 1)
+  featured           Boolean             @default(false)
+  active             Boolean             @default(true)
+  sortOrder          Int                 @default(0)
+  walletPoints       Int                 @default(0)
+  consultationFee    Decimal             @default(0) @db.Decimal(10, 2)
+  consultations      Consultation[]
+  events             EventExpert[]
+  walletTransactions WalletTransaction[]
+  createdAt          DateTime            @default(now())
 }
 
 model Customer {
-  id            Int            @id @default(autoincrement())
-  name          String
-  email         String         @unique
-  mobile        String
-  passwordHash  String
-  consultations Consultation[]
-  orders        Order[]
-  kundlis       SavedKundli[]
-  createdAt     DateTime       @default(now())
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  email              String              @unique
+  mobile             String
+  passwordHash       String
+  walletBalance      Decimal             @default(0) @db.Decimal(10, 2)
+  referredBySalesId  Int?
+  referredBySales    SalesPerson?        @relation("CustomerReferrals", fields: [referredBySalesId], references: [id], onDelete: SetNull)
+  consultations      Consultation[]
+  orders             Order[]
+  kundlis            SavedKundli[]
+  walletTransactions WalletTransaction[]
+  createdAt          DateTime            @default(now())
 }
 
 model Consultation {
-  id         Int           @id @default(autoincrement())
-  name       String
-  place      String
-  mobile     String
-  birthDate  DateTime
-  birthTime  String?
-  question   String?       @db.Text
-  language   String        @default("hi")
-  expertId   Int?
-  expert     Expert?       @relation(fields: [expertId], references: [id])
-  customerId Int?
-  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  status     ConsultStatus @default(NEW)
-  notes      String?       @db.Text
-  consent    Boolean       @default(true)
-  createdAt  DateTime      @default(now())
+  id             Int           @id @default(autoincrement())
+  name           String
+  place          String
+  mobile         String
+  birthDate      DateTime
+  birthTime      String?
+  motherName     String?
+  fatherName     String?
+  grandfatherName String?
+  grandmotherName String?
+  varna          String?
+  gotra          String?
+  question       String?       @db.Text
+  language       String        @default("hi")
+  expertId       Int?
+  expert         Expert?       @relation(fields: [expertId], references: [id])
+  customerId     Int?
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  status         ConsultStatus @default(NEW)
+  notes          String?       @db.Text
+  feeCharged     Decimal       @default(0) @db.Decimal(10, 2)
+  paidFromWallet Boolean       @default(false)
+  consent        Boolean       @default(true)
+  createdAt      DateTime      @default(now())
 
   @@index([status, createdAt])
 }
@@ -298,18 +314,24 @@ model SalesPerson {
   passwordHash  String
   mobile        String?
   gender        String?
-  aadhaarNo     String?
-  address       String?            @db.Text
-  city          String?
-  district      String?
-  state         String?
-  pincode       String?
-  resumeSummary String?            @db.Text
-  resumeUrl     String?
-  photoUrl      String?
-  active        Boolean            @default(true)
-  suggestions   ExpertSuggestion[]
-  createdAt     DateTime           @default(now())
+  aadhaarNo          String?
+  panCardNo          String?
+  address            String?            @db.Text
+  city               String?
+  district           String?
+  state              String?
+  pincode            String?
+  resumeSummary      String?            @db.Text
+  resumeUrl          String?
+  educationDocUrl    String?
+  photoUrl           String?
+  certificateUrl     String?
+  active             Boolean             @default(true)
+  walletPoints       Int                 @default(0)
+  suggestions        ExpertSuggestion[]
+  referredCustomers  Customer[]          @relation("CustomerReferrals")
+  walletTransactions WalletTransaction[]
+  createdAt          DateTime            @default(now())
 }
 
 model ExpertSuggestion {
@@ -327,6 +349,7 @@ model ExpertSuggestion {
   specialization   String?
   experienceYears  Int              @default(0)
   languages        String?
+  photoUrl         String?
   notes            String?          @db.Text
   status           SuggestionStatus @default(PENDING)
   adminNotes       String?          @db.Text
@@ -351,4 +374,26 @@ model Poster {
   createdAt  DateTime @default(now())
 
   @@index([active, createdAt])
+}
+
+model WalletTransaction {
+  id            Int          @id @default(autoincrement())
+  ownerType     String
+  salesPersonId Int?
+  salesPerson   SalesPerson? @relation(fields: [salesPersonId], references: [id], onDelete: Cascade)
+  expertId      Int?
+  expert        Expert?      @relation(fields: [expertId], references: [id], onDelete: Cascade)
+  customerId    Int?
+  customer      Customer?    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type          String
+  points        Int          @default(0)
+  amount        Decimal      @default(0) @db.Decimal(10, 2)
+  reason        String
+  description   String?      @db.Text
+  createdAt     DateTime     @default(now())
+
+  @@index([ownerType, createdAt])
+  @@index([salesPersonId, createdAt])
+  @@index([expertId, createdAt])
+  @@index([customerId, createdAt])
 }

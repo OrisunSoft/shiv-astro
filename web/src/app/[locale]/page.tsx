@@ -83,7 +83,10 @@ export default async function HomePage({ params: { locale } }: { params: { local
       {/* 1B. Full-Width Acharya Rajkumar Gaur Banner Cover */}
       <AcharyaBannerSection locale={locale} />
 
-      {/* 2. Trust Strip (Light Sky Blue tint) */}
+      {/* 2. Our Sacred & Astrological Services (हमारी सेवाएँ) */}
+      <ServicesSection locale={locale} />
+
+      {/* 3. Trust Strip (Light Sky Blue tint) */}
       <section className="bg-sky/70 border-b border-royal/15 py-5 sm:py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 text-center">
           {trustItems.map((item, idx) => (
@@ -94,9 +97,6 @@ export default async function HomePage({ params: { locale } }: { params: { local
           ))}
         </div>
       </section>
-
-      {/* 3. Our Services (हमारी सेवाएँ) */}
-      <ServicesSection locale={locale} />
 
       {/* 5. Janam Kundli & Upcoming Events */}
       <section className="py-9 sm:py-11 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
@@ -309,19 +309,21 @@ export default async function HomePage({ params: { locale } }: { params: { local
         </section>
       )}
 
-      {/* 9. Final CTA */}
+      {/* 9. Final CTA (Editorial Obsidian Luxury Band) */}
       <section className="py-8 sm:py-11 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <div className="gold-card p-8 sm:p-12 zodiac-bg">
-          <Heading as="h2" locale={locale} className="text-3xl sm:text-4xl font-semibold">
-            {t('finalCtaTitle')}
-          </Heading>
-          <p className="mt-3 text-navy/80 max-w-xl mx-auto">{t('finalCtaDesc')}</p>
-          <Link
-            href="/talk-to-expert"
-            className="gold-btn mt-6 px-8 py-3.5 rounded-full text-base inline-flex items-center justify-center min-h-[48px]"
-          >
-            {t('finalCtaBtn')}
-          </Link>
+        <div className="rounded-3xl bg-[#141413] text-[#FBF9F6] p-8 sm:p-12 border border-[#141413] shadow-soft-lg relative overflow-hidden">
+          <div className="relative z-10">
+            <h2 className="font-serifEn text-3xl sm:text-4xl font-semibold text-[#FBF9F6]">
+              {t('finalCtaTitle')}
+            </h2>
+            <p className="mt-3 text-[#D6D3D1] max-w-xl mx-auto">{t('finalCtaDesc')}</p>
+            <Link
+              href="/talk-to-expert"
+              className="mt-6 px-8 py-3.5 rounded-full text-base font-bold inline-flex items-center justify-center min-h-[48px] bg-[#991B1B] hover:bg-[#7F1D1D] text-white transition-colors shadow-lg"
+            >
+              {t('finalCtaBtn')}
+            </Link>
+          </div>
         </div>
       </section>
     </div>

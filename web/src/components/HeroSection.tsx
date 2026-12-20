@@ -38,7 +38,7 @@ export function HeroSection({
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(95deg, rgba(14, 12, 46, 0.76) 0%, rgba(14, 12, 46, 0.42) 50%, rgba(14, 12, 46, 0.12) 100%)'
+            'linear-gradient(95deg, rgba(20, 20, 19, 0.84) 0%, rgba(20, 20, 19, 0.50) 52%, rgba(20, 20, 19, 0.16) 100%)'
         }}
       />
 
@@ -46,7 +46,7 @@ export function HeroSection({
       <svg
         viewBox="0 0 200 200"
         aria-hidden="true"
-        className="hidden md:block absolute right-10 top-1/2 -translate-y-1/2 w-[340px] h-[340px] text-sun/25 pointer-events-none animate-celestial-spin"
+        className="hidden md:block absolute right-10 top-1/2 -translate-y-1/2 w-[340px] h-[340px] text-[#FBF9F6]/20 pointer-events-none animate-celestial-spin"
       >
         <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" strokeWidth="0.8" strokeDasharray="4 4" />
         <circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" strokeWidth="0.8" />
@@ -60,21 +60,21 @@ export function HeroSection({
           transition={{ duration: 0.55, ease: 'easeOut' }}
           className="max-w-2xl"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pearl/15 backdrop-blur-md border border-sun/60 text-xs sm:text-sm font-semibold text-sun mb-5">
-            <Sparkles className="w-4 h-4 text-sun shrink-0" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#141413]/70 backdrop-blur-md border border-white/25 text-xs sm:text-sm font-semibold text-[#FBF9F6] mb-5">
+            <Sparkles className="w-4 h-4 text-[#FCA5A5] shrink-0" />
             <span>{locale === 'hi' ? 'काशी की प्रामाणिक वैदिक परंपरा' : 'Authentic Vedic Jyotish • Kashi Lineage'}</span>
           </div>
 
           <h1
-            className={`${locale === 'hi' ? 'font-serifHi' : 'font-serifEn'} text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight text-[#FFFCF5]`}
-            style={{ textShadow: '0 2px 16px rgba(10, 8, 35, 0.75)' }}
+            className={`${locale === 'hi' ? 'font-serifHi' : 'font-serifEn'} text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight text-[#FAF8F5]`}
+            style={{ textShadow: '0 2px 16px rgba(28, 25, 23, 0.85)' }}
           >
             {headline}
           </h1>
 
           <p
-            className="mt-4 sm:mt-5 text-base sm:text-xl text-[#EAF4FD] leading-relaxed max-w-xl"
-            style={{ textShadow: '0 1px 10px rgba(10, 8, 35, 0.75)' }}
+            className="mt-4 sm:mt-5 text-base sm:text-xl text-[#FAF8F5]/90 leading-relaxed max-w-xl"
+            style={{ textShadow: '0 1px 10px rgba(28, 25, 23, 0.85)' }}
           >
             {subline}
           </p>

@@ -119,21 +119,21 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     : '/';
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FFFCF5]/95 backdrop-blur-md border-b border-gold/30">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-[70px] flex items-center justify-between gap-2.5">
-        <Link href={brandHref} className="flex items-center shrink-0 min-h-[40px]" aria-label="Shiv Astro Group">
+    <header className="sticky top-0 z-40 bg-[#FBF9F6]/95 backdrop-blur-md border-b border-navy/10">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-[80px] sm:h-[104px] flex items-center justify-between gap-2">
+        <Link href={brandHref} className="flex items-center shrink-0 min-h-[60px]" aria-label="Shiv Astro Group">
           <Image
             src={logoSrc}
             alt="Shiv Astro Group"
-            width={185}
-            height={46}
-            className="h-8 sm:h-11 w-auto object-contain rounded"
+            width={480}
+            height={205}
+            className="h-[70px] sm:h-[92px] w-auto object-contain"
             priority
           />
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-[14px] xl:text-[15px] font-medium text-navy" aria-label="Main Navigation">
+        <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-[13.5px] xl:text-[14.5px] font-medium text-navy" aria-label="Main Navigation">
           {activeLinks.map((item) => {
             const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
             return (
@@ -268,9 +268,9 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
         </div>
       </div>
 
-      {/* Compact Solid Ivory Mobile Menu Card */}
+      {/* Compact Solid Parchment Mobile Menu Card */}
       {open && (
-        <div className="lg:hidden absolute top-14 right-3 w-64 max-w-[calc(100vw-24px)] bg-[#FFFCF5] border border-gold/60 rounded-2xl p-3 space-y-1 shadow-2xl z-50">
+        <div className="lg:hidden absolute top-14 right-3 w-64 max-w-[calc(100vw-24px)] bg-[#FBF9F6] border border-navy/15 rounded-2xl p-3 space-y-1 shadow-2xl z-50">
           {activeLinks.map((item) => {
             const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
             return (

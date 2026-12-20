@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -18,12 +18,32 @@ import {
   Upload,
   User,
   UserPlus,
+  Wallet,
   XCircle
 } from 'lucide-react';
 import { API_URL, assetUrl } from '@/lib/api';
 import { Link } from '@/i18n/routing';
+import { DigitalIdCard } from './DigitalIdCard';
 
-export type SalesSection = 'dashboard' | 'profile' | 'suggest' | 'recommendations' | 'posters';
+export type SalesSection = 'dashboard' | 'profile' | 'suggest' | 'recommendations' | 'posters' | 'wallet';
+
+export interface WalletTxnItem {
+  id: number;
+  type: string;
+  points: number;
+  amount: string | number;
+  reason: string;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface SalesWalletData {
+  points: number;
+  pointValueRupees: number;
+  rupeeValue: number;
+  referralsCount: number;
+  transactions: WalletTxnItem[];
+}
 
 export interface SalesPosterItem {
   id: number;
@@ -44,6 +64,7 @@ export interface SalesPersonProfile {
   mobile: string | null;
   gender: string | null;
   aadhaarNo: string | null;
+  panCardNo?: string | null;
   address: string | null;
   city: string | null;
   district: string | null;
@@ -51,7 +72,9 @@ export interface SalesPersonProfile {
   pincode: string | null;
   resumeSummary: string | null;
   resumeUrl: string | null;
+  educationDocUrl?: string | null;
   photoUrl: string | null;
+  certificateUrl?: string | null;
   active: boolean;
 }
 
@@ -119,6 +142,8 @@ export function SalesPortalContent({
 }) {
   const isHi = lang === 'hi';
   const [sales, setSales] = useState<SalesPersonProfile | null>(null);
+  const [wallet, setWallet] = useState<SalesWalletData | null>(null);
+  const [paymentSettings, setPaymentSettings] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<ExpertSuggestionItem[]>([]);
   const [posters, setPosters] = useState<SalesPosterItem[]>([]);
   const [posterCategory, setPosterCategory] = useState<string>('ALL');
@@ -131,6 +156,7 @@ export function SalesPortalContent({
     name: '',
     gender: 'male',
     aadhaarNo: '',
+    panCardNo: '',
     mobile: '',
     email: '',
     address: '',
@@ -140,6 +166,7 @@ export function SalesPortalContent({
     pincode: '',
     resumeSummary: '',
     resumeUrl: '',
+    educationDocUrl: '',
     photoUrl: ''
   });
   const [profileSaving, setProfileSaving] = useState(false);
@@ -149,7 +176,6 @@ export function SalesPortalContent({
   // Expert suggestion form state
   const [suggestForm, setSuggestForm] = useState({
     nameEn: '',
-    nameHi: '',
     placeCity: '',
     district: '',
     state: '',
@@ -159,8 +185,10 @@ export function SalesPortalContent({
     specialization: '',
     experienceYears: '0',
     languages: 'Hindi, English',
+    photoUrl: '',
     notes: ''
   });
+  const [suggestPhotoUploading, setSuggestPhotoUploading] = useState(false);
   const [suggestSaving, setSuggestSaving] = useState(false);
   const [suggestMsg, setSuggestMsg] = useState('');
   const [suggestErr, setSuggestErr] = useState('');
@@ -180,13 +208,21 @@ export function SalesPortalContent({
         setPosters(pJson.posters || []);
       }
       if (res.ok) {
-        const json = (await res.json()) as { sales: SalesPersonProfile; suggestions: ExpertSuggestionItem[] };
+        const json = (await res.json()) as {
+          sales: SalesPersonProfile;
+          suggestions: ExpertSuggestionItem[];
+          paymentSettings?: Record<string, string>;
+          wallet?: SalesWalletData;
+        };
         setSales(json.sales);
         setSuggestions(json.suggestions || []);
+        if (json.paymentSettings) setPaymentSettings(json.paymentSettings);
+        if (json.wallet) setWallet(json.wallet);
         setProfileForm({
           name: json.sales.name || '',
           gender: json.sales.gender || 'male',
           aadhaarNo: json.sales.aadhaarNo || '',
+          panCardNo: json.sales.panCardNo || '',
           mobile: json.sales.mobile || '',
           email: json.sales.email || '',
           address: json.sales.address || '',
@@ -196,6 +232,7 @@ export function SalesPortalContent({
           pincode: json.sales.pincode || '',
           resumeSummary: json.sales.resumeSummary || '',
           resumeUrl: json.sales.resumeUrl || '',
+          educationDocUrl: json.sales.educationDocUrl || '',
           photoUrl: json.sales.photoUrl || ''
         });
       }
@@ -219,27 +256,27 @@ export function SalesPortalContent({
       if (!ctx) return;
 
       const grad = ctx.createLinearGradient(0, 0, 1000, 640);
-      grad.addColorStop(0, '#FFFCF5');
-      grad.addColorStop(0.6, '#FFF8E6');
-      grad.addColorStop(1, '#F5EEDC');
+      grad.addColorStop(0, '#FAF8F5');
+      grad.addColorStop(0.6, '#F3EFE8');
+      grad.addColorStop(1, '#F3EFE8');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1000, 640);
 
-      ctx.strokeStyle = '#C9A24A';
+      ctx.strokeStyle = '#B91C1C';
       ctx.lineWidth = 10;
       ctx.strokeRect(20, 20, 960, 600);
 
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.fillRect(28, 28, 944, 124);
 
       const logo = await loadImg(isHi ? '/assets/logo-hi.png' : '/assets/logo-en.png');
       if (logo) {
-        ctx.fillStyle = '#FFFCF5';
+        ctx.fillStyle = '#FAF8F5';
         ctx.fillRect(52, 46, 280, 86);
         ctx.drawImage(logo, 62, 54, 260, 70);
       }
 
-      ctx.fillStyle = '#E9CF8A';
+      ctx.fillStyle = '#FCA5A5';
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(isHi ? 'आधिकारिक सेल्स पहचान पत्र' : 'OFFICIAL SALES EXECUTIVE ID CARD', 944, 82);
@@ -258,23 +295,23 @@ export function SalesPortalContent({
           ctx.restore();
         }
       } else {
-        ctx.fillStyle = '#F5EEDC';
+        ctx.fillStyle = '#F3EFE8';
         ctx.fillRect(56, 188, 230, 270);
-        ctx.fillStyle = '#1E1A5A';
+        ctx.fillStyle = '#1C1917';
         ctx.font = 'bold 64px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(sales.name.slice(0, 2).toUpperCase(), 171, 342);
       }
-      ctx.strokeStyle = '#C9A24A';
+      ctx.strokeStyle = '#B91C1C';
       ctx.lineWidth = 4;
       ctx.strokeRect(56, 188, 230, 270);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.font = 'bold 34px sans-serif';
       ctx.fillText(sales.name, 320, 236);
 
-      ctx.fillStyle = '#1D5FA6';
+      ctx.fillStyle = '#B91C1C';
       ctx.font = 'bold 21px sans-serif';
       ctx.fillText(isHi ? 'बिजनेस डेवलपमेंट एवं विशेषज्ञ समन्वयक' : 'Sales & Expert Onboarding Executive', 320, 278);
 
@@ -288,9 +325,9 @@ export function SalesPortalContent({
         ctx.fillText(`${isHi ? 'आधार:' : 'Aadhaar:'} ${sales.aadhaarNo}`, 320, 444);
       }
 
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.fillRect(28, 526, 944, 86);
-      ctx.fillStyle = '#E9CF8A';
+      ctx.fillStyle = '#FCA5A5';
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Shiv Astro Group • The Astrologer Department Of Aryavart', 500, 564);
@@ -337,6 +374,22 @@ export function SalesPortalContent({
     if (res.ok) {
       const json = await res.json();
       setProfileForm((p) => ({ ...p, resumeUrl: json.url }));
+    }
+  };
+
+  const handleEducationUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_URL}/api/sales/upload-resume`, {
+      method: 'POST',
+      credentials: 'include',
+      body: fd
+    });
+    if (res.ok) {
+      const json = await res.json();
+      setProfileForm((p) => ({ ...p, educationDocUrl: json.url }));
     }
   };
 
@@ -392,7 +445,6 @@ export function SalesPortalContent({
         );
         setSuggestForm({
           nameEn: '',
-          nameHi: '',
           placeCity: '',
           district: '',
           state: '',
@@ -402,6 +454,7 @@ export function SalesPortalContent({
           specialization: '',
           experienceYears: '0',
           languages: 'Hindi, English',
+          photoUrl: '',
           notes: ''
         });
         await load();
@@ -410,6 +463,29 @@ export function SalesPortalContent({
       setSuggestErr(isHi ? 'नेटवर्क त्रुटि' : 'Network error');
     } finally {
       setSuggestSaving(false);
+    }
+  };
+
+  const handleSuggestPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSuggestPhotoUploading(true);
+    setSuggestErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_URL}/api/sales/upload-photo`, {
+        method: 'POST',
+        credentials: 'include',
+        body: fd
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Upload failed');
+      setSuggestForm((f) => ({ ...f, photoUrl: json.url }));
+    } catch (err) {
+      setSuggestErr(err instanceof Error ? err.message : 'Photo upload failed');
+    } finally {
+      setSuggestPhotoUploading(false);
     }
   };
 
@@ -465,96 +541,47 @@ export function SalesPortalContent({
         </Link>
         <Link
           href="/sales/posters"
-          className={`col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
             section === 'posters' ? 'bg-navy text-pearl' : 'bg-rose-50 text-rose-800 hover:bg-rose-100'
           }`}
         >
           <ImageIcon className="w-3.5 h-3.5 shrink-0" />
           <span>{isHi ? `प्रचार पोस्टर (${posters.length})` : `Posters (${posters.length})`}</span>
         </Link>
+        <Link
+          href="/sales/wallet"
+          className={`px-3 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
+            section === 'wallet' ? 'bg-navy text-pearl' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5 shrink-0" />
+          <span>{isHi ? `मेरा वॉलेट (${wallet?.points ?? 0} pts)` : `My Wallet (${wallet?.points ?? 0} pts)`}</span>
+        </Link>
       </div>
 
-      {/* SECTION: DASHBOARD (ID CARD + STATS) */}
+      {/* SECTION: DASHBOARD (2-SIDED ID CARD + CERTIFICATE + STATS) */}
       {section === 'dashboard' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-              <h1 className="font-heading text-xl sm:text-2xl font-bold text-navy">
-                {isHi ? 'आधिकारिक सेल्स पहचान पत्र (ID Card)' : 'Official Sales Executive ID Card'}
-              </h1>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={downloadIdCardOnly}
-                  disabled={downloading}
-                  className="gold-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold"
-                >
-                  <Download className="w-4 h-4" />
-                  {downloading ? (isHi ? 'बन रहा है...' : 'Saving...') : isHi ? 'आईडी कार्ड डाउनलोड' : 'Download ID Card'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy text-white text-xs font-semibold"
-                >
-                  <Printer className="w-4 h-4" />
-                  {isHi ? 'प्रिंट' : 'Print'}
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-br from-[#FFFCF5] via-[#FFF8E6] to-[#F5EEDC] border-2 border-gold rounded-2xl shadow-xl overflow-hidden min-h-[340px] flex flex-col justify-between">
-              <div className="bg-navy px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-gold">
-                <div className="bg-ivory px-2.5 py-1 rounded-lg">
-                  <Image src={logoSrc} alt="Shiv Astro Group" width={180} height={44} className="h-9 sm:h-10 w-auto object-contain" />
-                </div>
-                <div className="text-right">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gold-light uppercase tracking-wider">
-                    <BadgeCheck className="w-4 h-4 text-gold-light" />
-                    {isHi ? 'अधिकृत सेल्स पहचान पत्र' : 'OFFICIAL SALES ID CARD'}
-                  </span>
-                  <p className="font-mono text-sm font-bold text-pearl mt-0.5">ID: {sales.salesCode}</p>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 flex-1">
-                <div className="relative w-32 h-36 rounded-xl overflow-hidden border-2 border-gold shadow-md shrink-0 bg-ivory flex items-center justify-center">
-                  {sales.photoUrl ? (
-                    <Image src={assetUrl(sales.photoUrl)} alt={sales.name} fill className="object-cover" />
-                  ) : (
-                    <span className="font-heading text-3xl font-bold text-navy">{sales.name.slice(0, 2).toUpperCase()}</span>
-                  )}
-                </div>
-
-                <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0 text-sm text-navy">
-                  <h2 className="font-heading text-2xl font-bold text-navy break-words">{sales.name}</h2>
-                  <p className="text-xs font-semibold text-royal">
-                    {isHi ? 'सेल्स एवं विशेषज्ञ समन्वयक (Shiv Astro Group)' : 'Sales & Expert Onboarding Executive'}
-                  </p>
-                  <div className="pt-2 space-y-1 text-xs text-navy/80">
-                    <p>
-                      <strong>{isHi ? 'मोबाइल:' : 'Contact:'}</strong> {sales.mobile || '-'}
-                    </p>
-                    <p className="break-all">
-                      <strong>{isHi ? 'ईमेल:' : 'Email:'}</strong> {sales.email}
-                    </p>
-                    <p>
-                      <strong>{isHi ? 'पता:' : 'Location:'}</strong>{' '}
-                      {[sales.city, sales.district, sales.state, sales.pincode].filter(Boolean).join(', ') || '-'}
-                    </p>
-                    {sales.aadhaarNo && (
-                      <p>
-                        <strong>{isHi ? 'आधार नं.:' : 'Aadhaar:'}</strong> {sales.aadhaarNo}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-navy/95 px-5 py-2.5 text-center text-[11px] text-gold-light border-t border-gold/40">
-                Shiv Astro Group • The Astrologer Department Of Aryavart • www.myshivastrogruop.in
-              </div>
-            </div>
+            <DigitalIdCard
+              lang={lang}
+              roleLabel={isHi ? 'अधिकृत सेल्स पहचान पत्र' : 'OFFICIAL SALES ID CARD'}
+              code={sales.salesCode}
+              name={sales.name}
+              designation={isHi ? 'सेल्स एवं विशेषज्ञ समन्वयक' : 'Sales & Expert Onboarding Executive'}
+              photoUrl={sales.photoUrl}
+              certificateUrl={sales.certificateUrl}
+              paymentSettings={paymentSettings}
+              rows={[
+                { label: isHi ? 'मोबाइल' : 'Mobile', value: sales.mobile || '-' },
+                { label: isHi ? 'ईमेल' : 'Email', value: sales.email },
+                {
+                  label: isHi ? 'स्थान' : 'Location',
+                  value: [sales.city, sales.district, sales.state, sales.pincode].filter(Boolean).join(', ') || '-'
+                },
+                ...(sales.aadhaarNo ? [{ label: isHi ? 'आधार नं.' : 'Aadhaar', value: sales.aadhaarNo }] : [])
+              ]}
+            />
           </div>
 
           <div className="lg:col-span-5 space-y-4 print:hidden">
@@ -638,6 +665,17 @@ export function SalesPortalContent({
                 onChange={(e) => setProfileForm({ ...profileForm, aadhaarNo: e.target.value })}
                 placeholder="XXXX-XXXX-XXXX"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gold/40 bg-ivory text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy/80 mb-1">{isHi ? 'पैन कार्ड नंबर (PAN Card No.)' : 'PAN Card Number'}</label>
+              <input
+                type="text"
+                value={profileForm.panCardNo}
+                onChange={(e) => setProfileForm({ ...profileForm, panCardNo: e.target.value.toUpperCase() })}
+                placeholder="ABCDE1234F"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gold/40 bg-ivory text-sm uppercase font-mono"
               />
             </div>
 
@@ -746,6 +784,17 @@ export function SalesPortalContent({
               </label>
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-navy/80 mb-1">
+                {isHi ? 'शैक्षणिक दस्तावेज़ PDF (Education Document)' : 'Education Document (PDF)'}
+              </label>
+              <label className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-gold bg-ivory text-xs cursor-pointer hover:bg-sand/60">
+                <FileText className="w-4 h-4 text-[#991B1B]" />
+                <span>{profileForm.educationDocUrl ? (isHi ? 'शिक्षा PDF अपलोड हो गया ✓' : 'Education PDF Uploaded ✓') : isHi ? 'PDF चुनें...' : 'Choose PDF...'}</span>
+                <input type="file" accept="application/pdf" onChange={handleEducationUpload} className="hidden" />
+              </label>
+            </div>
+
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-2">
               <button type="submit" disabled={profileSaving} className="gold-btn px-6 py-2.5 rounded-full text-sm font-bold">
                 {profileSaving ? (isHi ? 'सहेजा जा रहा है...' : 'Saving...') : isHi ? 'प्रोफ़ाइल सहेजें' : 'Save Profile'}
@@ -772,7 +821,7 @@ export function SalesPortalContent({
           <form onSubmit={submitSuggestion} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-navy/80 mb-1">
-                {isHi ? 'विशेषज्ञ का नाम (अंग्रेजी में) *' : 'Expert Name (English) *'}
+                {isHi ? 'विशेषज्ञ का नाम *' : 'Expert Name *'}
               </label>
               <input
                 type="text"
@@ -785,14 +834,28 @@ export function SalesPortalContent({
 
             <div>
               <label className="block text-xs font-semibold text-navy/80 mb-1">
-                {isHi ? 'विशेषज्ञ का नाम (हिंदी में)' : 'Expert Name (Hindi)'}
+                {isHi ? 'प्रोफ़ाइल फोटो (Profile Image)' : 'Expert Profile Image'}
               </label>
-              <input
-                type="text"
-                value={suggestForm.nameHi}
-                onChange={(e) => setSuggestForm({ ...suggestForm, nameHi: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-gold/40 bg-ivory text-sm"
-              />
+              <div className="flex items-center gap-3">
+                <label className="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-gold bg-ivory text-xs cursor-pointer hover:bg-sand/60">
+                  <Upload className="w-4 h-4 text-royal shrink-0" />
+                  <span className="truncate">
+                    {suggestPhotoUploading
+                      ? (isHi ? 'अपलोड हो रहा है...' : 'Uploading...')
+                      : suggestForm.photoUrl
+                        ? (isHi ? 'फोटो अपलोड हो गई ✓' : 'Photo Uploaded ✓')
+                        : (isHi ? 'फोटो चुनें (JPG/PNG)...' : 'Choose Photo (JPG/PNG)...')}
+                  </span>
+                  <input type="file" accept="image/*" onChange={handleSuggestPhotoUpload} className="hidden" />
+                </label>
+                {suggestForm.photoUrl && (
+                  <img
+                    src={assetUrl(suggestForm.photoUrl)}
+                    alt="Preview"
+                    className="w-11 h-11 rounded-lg object-cover border border-gold/40 shrink-0"
+                  />
+                )}
+              </div>
             </div>
 
             <div>
@@ -1108,6 +1171,112 @@ export function SalesPortalContent({
                 })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* SECTION: SALES WALLET */}
+      {section === 'wallet' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'कुल वॉलेट पॉइंट्स' : 'Total Wallet Points'}</p>
+              <p className="font-heading text-3xl font-bold text-navy mt-1">{wallet?.points ?? 0} pts</p>
+              <p className="text-[11px] text-emerald font-semibold mt-1">
+                {isHi ? `1 पॉइंट = ₹${wallet?.pointValueRupees ?? 10}` : `1 Point = ₹${wallet?.pointValueRupees ?? 10}`}
+              </p>
+            </div>
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'रुपये में कुल मूल्य' : 'Total Value (₹)'}</p>
+              <p className="font-heading text-3xl font-bold text-[#991B1B] mt-1">₹{wallet?.rupeeValue ?? 0}</p>
+              <p className="text-[11px] text-navy/60 mt-1">{isHi ? 'स्वचालित गणना' : 'Auto-calculated'}</p>
+            </div>
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'स्वीकृत विशेषज्ञ सुझाव' : 'Accepted Experts'}</p>
+              <p className="font-heading text-3xl font-bold text-emerald mt-1">{acceptedCount}</p>
+              <p className="text-[11px] text-navy/60 mt-1">{isHi ? 'प्रति स्वीकृति +1 पॉइंट' : '+1 pt per accepted expert'}</p>
+            </div>
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'ग्राहक रेफरल' : 'Customer Referrals'}</p>
+              <p className="font-heading text-3xl font-bold text-royal mt-1">{wallet?.referralsCount ?? 0}</p>
+              <p className="text-[11px] text-navy/60 mt-1">{isHi ? 'प्रति साइनअप +1 पॉइंट' : '+1 pt per customer signup'}</p>
+            </div>
+          </div>
+
+          {/* Referral ID Share Box */}
+          <div className="bg-[#141413] text-[#FBF9F6] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-amber-300 font-semibold">
+                {isHi ? 'आपका रेफरल आईडी (Referral ID)' : 'Your Customer Referral ID'}
+              </p>
+              <p className="font-mono text-xl font-bold mt-0.5">{sales.salesCode}</p>
+              <p className="text-xs text-[#E7E5E4] mt-1">
+                {isHi
+                  ? 'ग्राहक साइनअप करते समय यह आईडी डालें — प्रत्येक ग्राहक साइनअप पर आपको +1 पॉइंट मिलेगा।'
+                  : 'Share this ID with customers during signup — you earn +1 point for each customer signup.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(sales.salesCode);
+                setCopiedId(-99);
+                setTimeout(() => setCopiedId(null), 1500);
+              }}
+              className="gold-btn px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <Copy className="w-4 h-4" />
+              <span>{copiedId === -99 ? (isHi ? 'कॉपी हो गया ✓' : 'Copied ✓') : isHi ? 'आईडी कॉपी करें' : 'Copy Referral ID'}</span>
+            </button>
+          </div>
+
+          {/* Transaction History */}
+          <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+            <h2 className="font-heading text-xl font-bold text-navy mb-4">
+              {isHi ? 'वॉलेट लेन-देन इतिहास (Transactions)' : 'Wallet Transaction History'}
+            </h2>
+            {!wallet?.transactions?.length ? (
+              <p className="text-sm text-navy/65">{isHi ? 'अभी कोई लेन-देन नहीं है।' : 'No wallet transactions yet.'}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs sm:text-sm text-left">
+                  <thead className="border-b border-gold/30 text-navy/70">
+                    <tr>
+                      <th className="py-2 pr-3">{isHi ? 'दिनांक' : 'Date'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'प्रकार' : 'Type'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'पॉइंट्स' : 'Points'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'मूल्य (₹)' : 'Value (₹)'}</th>
+                      <th className="py-2">{isHi ? 'विवरण' : 'Description'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gold/15">
+                    {wallet.transactions.map((t) => (
+                      <tr key={t.id}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-navy/70">
+                          {new Date(t.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              t.type === 'CREDIT'
+                                ? 'bg-emerald/15 text-emerald'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {t.type}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-bold">
+                          {t.points > 0 ? `+${t.points}` : t.points}
+                        </td>
+                        <td className="py-2.5 pr-3">₹{Number(t.amount).toFixed(2)}</td>
+                        <td className="py-2.5 text-navy/80">{t.description || t.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

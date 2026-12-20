@@ -26,3 +26,8 @@ server/uploads/public/*
 server/uploads/private/*
 !server/uploads/public/.gitkeep
 !server/uploads/private/.gitkeep
+!server/uploads/private/rigved.pdf
+!server/uploads/private/yajurved.pdf
+!server/uploads/private/samved.pdf
+!server/uploads/private/arthved-part-1.pdf
+!server/uploads/private/atharva-2.pdf

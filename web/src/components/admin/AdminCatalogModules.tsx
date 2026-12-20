@@ -20,6 +20,7 @@ interface ExpertItem {
   bioEn: string;
   bioHi: string;
   photoUrl: string;
+  certificateUrl?: string;
   experienceYears: number;
   languages: string;
   whatsapp: string;
@@ -40,6 +41,7 @@ const emptyExpert: ExpertItem = {
   bioEn: '',
   bioHi: '',
   photoUrl: '',
+  certificateUrl: '',
   experienceYears: 5,
   languages: 'Hindi, English',
   whatsapp: '',
@@ -206,6 +208,30 @@ export function AdminExperts({ lang }: { lang: 'en' | 'hi' }) {
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="rounded-xl border border-gold/40 bg-pearl px-3 py-2 text-xs"
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <label className="cursor-pointer px-3 py-2 rounded-xl border border-gold/50 bg-pearl text-xs font-semibold inline-flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5 text-royal" />
+              <span>{lang === 'hi' ? 'प्रमाणपत्र अपलोड (Image/PDF)' : 'Upload Certificate (Image/PDF)'}</span>
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const kind = f.type === 'application/pdf' ? 'pdf-preview' : 'image';
+                    const url = await adminUploadFile(f, kind);
+                    setForm((prev) => ({ ...prev, certificateUrl: url }));
+                  }
+                }}
+              />
+            </label>
+            {form.certificateUrl && (
+              <span className="text-xs text-emerald font-semibold">
+                ✓ {lang === 'hi' ? 'प्रमाणपत्र संलग्न है' : 'Certificate attached'}
+              </span>
+            )}
           </div>
         </div>
 

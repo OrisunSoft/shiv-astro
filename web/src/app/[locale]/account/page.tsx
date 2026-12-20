@@ -3,14 +3,23 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
-import { LogOut, Gem, BookOpen, Users, QrCode, Copy, Check, Star } from 'lucide-react';
+import { LogOut, Gem, BookOpen, Users, QrCode, Copy, Check, Star, Wallet, MessageCircle } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
 import { API_URL, assetUrl, pickLang } from '@/lib/api';
 import { Expert } from '@/lib/types';
 import { RashiStrip } from '@/components/RashiStrip';
 
 interface AccountData {
-  customer: { id: number; name: string; email: string; mobile: string };
+  customer: { id: number; name: string; email: string; mobile: string; walletBalance?: number };
+  consultationFee?: number;
+  walletTransactions?: Array<{
+    id: number;
+    type: string;
+    amount: string | number;
+    reason: string;
+    description: string | null;
+    createdAt: string;
+  }>;
   consultations: Array<{
     id: number;
     name: string;
@@ -43,6 +52,7 @@ interface AccountData {
   paymentSettings: {
     upi_id?: string;
     upi_qr_url?: string;
+    whatsapp_number?: string;
   };
 }
 
@@ -54,6 +64,7 @@ export default function CustomerAccountPage() {
   const [experts, setExperts] = useState<Expert[]>([]);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [txnNo, setTxnNo] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -84,6 +95,13 @@ export default function CustomerAccountPage() {
       </div>
     );
   }
+
+  const adminWaRaw = (data.paymentSettings?.whatsapp_number || '919027120851').replace(/\D/g, '');
+  const adminWa = adminWaRaw.length === 10 ? `91${adminWaRaw}` : adminWaRaw;
+  const rechargeWaText = isHi
+    ? `नमस्ते एडमिन जी, मैंने अपने शिव एस्ट्रो वॉलेट रीचार्ज के लिए भुगतान किया है।\nनाम: ${data.customer.name}\nमोबाइल: ${data.customer.mobile}\nईमेल: ${data.customer.email}\nट्रांज़ैक्शन नंबर (UTR): ${txnNo.trim() || '[यहाँ ट्रांज़ैक्शन नंबर लिखें]'}\n(मैं भुगतान का स्क्रीनशॉट भी भेज रहा/रही हूँ, कृपया वॉलेट बैलेंस अपडेट करें।)`
+    : `Namaste Admin, I have made a payment to recharge my Shiv Astro Wallet.\nName: ${data.customer.name}\nMobile: ${data.customer.mobile}\nEmail: ${data.customer.email}\nTransaction No. (UTR): ${txnNo.trim() || '[Enter Transaction No.]'}\n(Attaching payment screenshot for confirmation.)`;
+  const rechargeWaHref = `https://wa.me/${adminWa}?text=${encodeURIComponent(rechargeWaText)}`;
 
   return (
     <div className="space-y-10 pb-12">
@@ -119,8 +137,33 @@ export default function CustomerAccountPage() {
           </div>
         </div>
 
-        {/* Quick Portal Shortcuts */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Quick Portal Shortcuts & Wallet */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-[#141413] text-[#FBF9F6] border border-[#991B1B]/60 rounded-2xl p-4 shadow-soft">
+            <div className="flex items-center justify-between mb-1">
+              <Wallet className="w-6 h-6 text-amber-400" />
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#991B1B] text-white">
+                {isHi ? 'मेरा वॉलेट' : 'My Wallet'}
+              </span>
+            </div>
+            <p className="font-heading text-2xl font-bold text-amber-300 mt-1">
+              ₹{Number(data.customer.walletBalance || 0).toFixed(2)}
+            </p>
+            <p className="text-[11px] text-[#E7E5E4] mt-0.5">
+              {isHi
+                ? `परामर्श शुल्क: ₹${data.consultationFee ?? 251} (रीचार्ज हेतु एडमिन से संपर्क करें)`
+                : `Advice fee: ₹${data.consultationFee ?? 251} (Contact Admin to recharge)`}
+            </p>
+            <a
+              href={rechargeWaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2.5 w-full px-3 py-1.5 rounded-xl bg-emerald text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{isHi ? 'WhatsApp पर रीचार्ज पुष्टि भेजें' : 'Confirm Recharge on WhatsApp'}</span>
+            </a>
+          </div>
           <a href="#experts" className="bg-pearl border border-gold/35 rounded-2xl p-4 hover:border-gold transition-colors">
             <Users className="w-6 h-6 text-royal mb-2" />
             <h3 className="font-bold text-navy text-sm">{isHi ? 'ज्योतिषाचार्य से जुड़ें' : 'Our Experts'}</h3>
@@ -141,6 +184,29 @@ export default function CustomerAccountPage() {
         {/* Enquiries, Orders & Payment Scanner */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 space-y-6">
+            <div className="bg-pearl border border-gold/35 rounded-2xl p-5 space-y-3">
+              <h2 className="font-heading text-xl font-bold text-navy">
+                {isHi ? 'मेरा वॉलेट लेन-देन (Wallet History)' : 'My Wallet Transactions'}
+              </h2>
+              {!data.walletTransactions?.length ? (
+                <p className="text-xs text-navy/60">{isHi ? 'अभी कोई वॉलेट लेन-देन नहीं है।' : 'No wallet transactions yet.'}</p>
+              ) : (
+                <div className="space-y-2">
+                  {data.walletTransactions.map((wt) => (
+                    <div key={wt.id} className="p-3 rounded-xl bg-ivory border border-gold/25 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-navy">{wt.description || wt.reason}</p>
+                        <p className="text-navy/60">{new Date(wt.createdAt).toLocaleString()}</p>
+                      </div>
+                      <span className={`font-bold text-sm ${Number(wt.amount) >= 0 ? 'text-emerald' : 'text-[#991B1B]'}`}>
+                        {Number(wt.amount) >= 0 ? `+₹${Number(wt.amount).toFixed(2)}` : `-₹${Math.abs(Number(wt.amount)).toFixed(2)}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="bg-pearl border border-gold/35 rounded-2xl p-5 space-y-3">
               <h2 className="font-heading text-xl font-bold text-navy">
                 {isHi ? 'मेरी ज्योतिष पूछताछ (Enquiries)' : 'My Astrology Enquiries'}
@@ -235,6 +301,27 @@ export default function CustomerAccountPage() {
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? (isHi ? 'कॉपी हुआ' : 'Copied') : isHi ? 'कॉपी' : 'Copy'}
               </button>
+            </div>
+            <div className="pt-2 border-t border-gold/25 space-y-2 text-left">
+              <label className="block text-[11px] font-semibold text-navy/80">
+                {isHi ? 'ट्रांज़ैक्शन नंबर / UTR (वैकल्पिक)' : 'Transaction No. / UTR (Optional)'}
+              </label>
+              <input
+                type="text"
+                value={txnNo}
+                onChange={(e) => setTxnNo(e.target.value)}
+                placeholder={isHi ? 'जैसे: 435612345678' : 'e.g. 435612345678'}
+                className="w-full px-3 py-2 rounded-xl border border-gold/40 bg-ivory text-xs"
+              />
+              <a
+                href={rechargeWaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>{isHi ? 'WhatsApp पर ट्रांज़ैक्शन व स्क्रीनशॉट भेजें' : 'Send Txn No. & Screenshot on WhatsApp'}</span>
+              </a>
             </div>
           </div>
         </div>

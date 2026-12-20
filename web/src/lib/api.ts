@@ -10,9 +10,14 @@ export const API_URL = (() => {
     return ENV_API_URL;
   }
 
-  // Client-side (Browser)
-  if (window.location.port === '' || window.location.port === '4000' || window.location.hostname.includes('hostingersite.com')) {
-    return ''; // Same-origin relative /api/...
+  // Client-side (Browser) — always use same-origin relative /api/... (proxied in Next.js or served by unified server)
+  if (
+    window.location.port === '' ||
+    window.location.port === '3000' ||
+    window.location.port === '4000' ||
+    window.location.hostname.includes('hostingersite.com')
+  ) {
+    return '';
   }
   if (ENV_API_URL.includes('localhost') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
     return `${window.location.protocol}//${window.location.hostname}:4000`;

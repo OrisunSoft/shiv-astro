@@ -42,7 +42,7 @@ export function MobileAppExtensionBanner({ locale }: { locale: string }) {
   };
 
   return (
-    <section className="py-8 sm:py-10 bg-gradient-to-r from-[#FFFCF5] via-[#FFF6E0] to-[#F5EEDC] border-y border-gold/30">
+    <section className="py-8 sm:py-10 bg-gradient-to-r from-[#FBF9F6] via-[#F2EDE6] to-[#FBF9F6] border-y border-navy/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-pearl border border-gold/40 rounded-2xl p-5 sm:p-8 shadow-soft flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">

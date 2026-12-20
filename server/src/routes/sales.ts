@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
+import { getPointValueRupees } from '../lib/wallet.js';
 import { uploadPublicImage, uploadPrivatePdf, publicDir } from '../middleware/upload.js';
 
 export const salesRouter = Router();
@@ -51,6 +52,7 @@ salesRouter.get('/me', requireSales, async (req: SalesReq, res: Response) => {
       mobile: true,
       gender: true,
       aadhaarNo: true,
+      panCardNo: true,
       address: true,
       city: true,
       district: true,
@@ -58,7 +60,10 @@ salesRouter.get('/me', requireSales, async (req: SalesReq, res: Response) => {
       pincode: true,
       resumeSummary: true,
       resumeUrl: true,
+      educationDocUrl: true,
       photoUrl: true,
+      certificateUrl: true,
+      walletPoints: true,
       active: true,
       createdAt: true
     }
@@ -67,17 +72,58 @@ salesRouter.get('/me', requireSales, async (req: SalesReq, res: Response) => {
     res.status(401).json({ error: 'Sales account not found or inactive' });
     return;
   }
-  const suggestions = await prisma.expertSuggestion.findMany({
-    where: { salesPersonId: sales.id },
-    orderBy: { createdAt: 'desc' }
-  });
-  res.json({ sales, suggestions });
+  const [suggestions, settingsRows, walletTransactions, pointValueRupees, referralsCount] = await Promise.all([
+    prisma.expertSuggestion.findMany({
+      where: { salesPersonId: sales.id },
+      orderBy: { createdAt: 'desc' }
+    }),
+    prisma.setting.findMany({
+      where: {
+        key: {
+          in: [
+            'upi_id',
+            'upi_qr_url',
+            'whatsapp_number',
+            'call_number',
+            'social_instagram',
+            'social_facebook',
+            'social_twitter',
+            'social_youtube',
+            'email',
+            'website_url',
+            'address'
+          ]
+        }
+      }
+    }),
+    prisma.walletTransaction.findMany({
+      where: { salesPersonId: sales.id },
+      orderBy: { createdAt: 'desc' },
+      take: 50
+    }),
+    getPointValueRupees(),
+    prisma.customer.count({ where: { referredBySalesId: sales.id } })
+  ]);
+  const paymentSettings: Record<string, string> = {};
+  for (const s of settingsRows) {
+    const val = s.value || s.valueEn || s.valueHi;
+    if (val) paymentSettings[s.key] = val;
+  }
+  const wallet = {
+    points: sales.walletPoints,
+    pointValueRupees,
+    rupeeValue: Number((sales.walletPoints * pointValueRupees).toFixed(2)),
+    referralsCount,
+    transactions: walletTransactions
+  };
+  res.json({ sales, suggestions, paymentSettings, wallet });
 });
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(120),
   gender: z.string().trim().max(20).optional().nullable(),
   aadhaarNo: z.string().trim().max(20).optional().nullable(),
+  panCardNo: z.string().trim().max(20).optional().nullable(),
   mobile: z.string().trim().max(20).optional().nullable(),
   email: z.string().trim().email().toLowerCase().optional(),
   address: z.string().trim().max(500).optional().nullable(),
@@ -87,6 +133,7 @@ const profileSchema = z.object({
   pincode: z.string().trim().max(12).optional().nullable(),
   resumeSummary: z.string().trim().max(3000).optional().nullable(),
   resumeUrl: z.string().trim().max(300).optional().nullable(),
+  educationDocUrl: z.string().trim().max(300).optional().nullable(),
   photoUrl: z.string().trim().max(300).optional().nullable()
 });
 
@@ -103,6 +150,7 @@ salesRouter.put('/profile', requireSales, async (req: SalesReq, res: Response) =
       name: d.name,
       gender: d.gender ?? null,
       aadhaarNo: d.aadhaarNo ?? null,
+      panCardNo: d.panCardNo ?? null,
       mobile: d.mobile ?? null,
       ...(d.email ? { email: d.email } : {}),
       address: d.address ?? null,
@@ -112,6 +160,7 @@ salesRouter.put('/profile', requireSales, async (req: SalesReq, res: Response) =
       pincode: d.pincode ?? null,
       resumeSummary: d.resumeSummary ?? null,
       resumeUrl: d.resumeUrl ?? null,
+      educationDocUrl: d.educationDocUrl ?? null,
       photoUrl: d.photoUrl ?? null
     },
     select: {
@@ -122,6 +171,7 @@ salesRouter.put('/profile', requireSales, async (req: SalesReq, res: Response) =
       mobile: true,
       gender: true,
       aadhaarNo: true,
+      panCardNo: true,
       address: true,
       city: true,
       district: true,
@@ -129,6 +179,7 @@ salesRouter.put('/profile', requireSales, async (req: SalesReq, res: Response) =
       pincode: true,
       resumeSummary: true,
       resumeUrl: true,
+      educationDocUrl: true,
       photoUrl: true,
       active: true
     }
@@ -176,6 +227,7 @@ const suggestionSchema = z.object({
   specialization: z.string().trim().max(250).optional().nullable(),
   experienceYears: z.coerce.number().int().min(0).max(80).default(0),
   languages: z.string().trim().max(150).optional().nullable(),
+  photoUrl: z.string().trim().max(300).optional().nullable(),
   notes: z.string().trim().max(1500).optional().nullable()
 });
 
@@ -208,6 +260,7 @@ salesRouter.post('/suggestions', requireSales, async (req: SalesReq, res: Respon
       specialization: d.specialization || null,
       experienceYears: d.experienceYears,
       languages: d.languages || null,
+      photoUrl: d.photoUrl || null,
       notes: d.notes || null,
       status: 'PENDING'
     }

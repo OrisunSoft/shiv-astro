@@ -8,6 +8,13 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
 import {
+  creditSalesPoints,
+  creditExpertPoints,
+  creditCustomerWallet,
+  getPointValueRupees,
+  getDefaultConsultationFee
+} from '../lib/wallet.js';
+import {
   AUTH_COOKIE_NAME,
   CSRF_COOKIE_NAME,
   requireAdmin,
@@ -272,6 +279,7 @@ const expertSchema = z.object({
   bioEn: z.string().optional().nullable(),
   bioHi: z.string().optional().nullable(),
   photoUrl: z.string().optional().nullable(),
+  certificateUrl: z.string().optional().nullable(),
   experienceYears: z.coerce.number().int().min(0).default(0),
   languages: z.string().optional().nullable(),
   whatsapp: z.string().optional().nullable(),
@@ -1217,11 +1225,14 @@ const salesCreateSchema = z.object({
   mobile: z.string().trim().max(20).optional().nullable(),
   gender: z.string().trim().max(20).optional().nullable(),
   aadhaarNo: z.string().trim().max(20).optional().nullable(),
+  panCardNo: z.string().trim().max(20).optional().nullable(),
   address: z.string().trim().max(500).optional().nullable(),
   city: z.string().trim().max(100).optional().nullable(),
   district: z.string().trim().max(100).optional().nullable(),
   state: z.string().trim().max(100).optional().nullable(),
   pincode: z.string().trim().max(12).optional().nullable(),
+  educationDocUrl: z.string().trim().max(300).optional().nullable(),
+  certificateUrl: z.string().trim().max(300).optional().nullable(),
   active: z.boolean().optional().default(true)
 });
 
@@ -1237,6 +1248,7 @@ adminRouter.get('/sales', async (_req, res, next) => {
         mobile: true,
         gender: true,
         aadhaarNo: true,
+        panCardNo: true,
         address: true,
         city: true,
         district: true,
@@ -1244,7 +1256,9 @@ adminRouter.get('/sales', async (_req, res, next) => {
         pincode: true,
         resumeSummary: true,
         resumeUrl: true,
+        educationDocUrl: true,
         photoUrl: true,
+        certificateUrl: true,
         active: true,
         createdAt: true,
         _count: { select: { suggestions: true } }
@@ -1281,11 +1295,14 @@ adminRouter.post('/sales', async (req, res, next) => {
         mobile: d.mobile || null,
         gender: d.gender || null,
         aadhaarNo: d.aadhaarNo || null,
+        panCardNo: d.panCardNo || null,
         address: d.address || null,
         city: d.city || null,
         district: d.district || null,
         state: d.state || null,
         pincode: d.pincode || null,
+        educationDocUrl: d.educationDocUrl || null,
+        certificateUrl: d.certificateUrl || null,
         active: d.active
       },
       select: {
@@ -1314,18 +1331,21 @@ adminRouter.post('/sales', async (req, res, next) => {
 adminRouter.put('/sales/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const { name, email, password, mobile, gender, aadhaarNo, address, city, district, state, pincode, active } = req.body as Record<string, unknown>;
+    const { name, email, password, mobile, gender, aadhaarNo, panCardNo, address, city, district, state, pincode, educationDocUrl, certificateUrl, active } = req.body as Record<string, unknown>;
     const updateData: Record<string, unknown> = {};
     if (typeof name === 'string' && name.trim()) updateData.name = name.trim();
     if (typeof email === 'string' && email.trim()) updateData.email = email.trim().toLowerCase();
     if (typeof mobile === 'string') updateData.mobile = mobile.trim() || null;
     if (typeof gender === 'string') updateData.gender = gender.trim() || null;
     if (typeof aadhaarNo === 'string') updateData.aadhaarNo = aadhaarNo.trim() || null;
+    if (typeof panCardNo === 'string') updateData.panCardNo = panCardNo.trim() || null;
     if (typeof address === 'string') updateData.address = address.trim() || null;
     if (typeof city === 'string') updateData.city = city.trim() || null;
     if (typeof district === 'string') updateData.district = district.trim() || null;
     if (typeof state === 'string') updateData.state = state.trim() || null;
     if (typeof pincode === 'string') updateData.pincode = pincode.trim() || null;
+    if (typeof educationDocUrl === 'string') updateData.educationDocUrl = educationDocUrl.trim() || null;
+    if (typeof certificateUrl === 'string') updateData.certificateUrl = certificateUrl.trim() || null;
     if (typeof active === 'boolean') updateData.active = active;
     if (typeof password === 'string' && password.trim().length >= 6) {
       updateData.passwordHash = await bcrypt.hash(password.trim(), 10);
@@ -1382,6 +1402,30 @@ adminRouter.get('/sales/:id/resume', async (req, res, next) => {
     }
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${sales.salesCode}-resume.pdf"`);
+    fs.createReadStream(resolved).pipe(res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/sales/:id/education', async (req, res, next) => {
+  try {
+    const sales = await prisma.salesPerson.findUnique({
+      where: { id: Number(req.params.id) },
+      select: { educationDocUrl: true, salesCode: true }
+    });
+    if (!sales || !sales.educationDocUrl) {
+      res.status(404).json({ error: 'Education PDF not uploaded' });
+      return;
+    }
+    const filename = path.basename(sales.educationDocUrl);
+    const resolved = path.join(privateDir, filename);
+    if (!fs.existsSync(resolved)) {
+      res.status(404).json({ error: 'Education file missing on server' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${sales.salesCode}-education.pdf"`);
     fs.createReadStream(resolved).pipe(res);
   } catch (err) {
     next(err);
@@ -1448,6 +1492,7 @@ adminRouter.post('/suggestions/:id/accept', async (req, res, next) => {
         bioHi: `${suggestion.nameHi || suggestion.nameEn} (${suggestion.placeCity}${suggestion.state ? `, ${suggestion.state}` : ''})। ${suggestion.notes || ''}`.trim(),
         experienceYears: suggestion.experienceYears || 0,
         languages: suggestion.languages || 'Hindi, English',
+        photoUrl: suggestion.photoUrl || null,
         whatsapp: suggestion.contact,
         active: true,
         featured: false
@@ -1467,6 +1512,15 @@ adminRouter.post('/suggestions/:id/accept', async (req, res, next) => {
         salesPerson: { select: { id: true, name: true, salesCode: true, email: true, mobile: true } }
       }
     });
+
+    if (suggestion.status !== 'ACCEPTED') {
+      await creditSalesPoints(
+        suggestion.salesPersonId,
+        1,
+        'SUGGESTION_ACCEPTED',
+        `Accepted expert suggestion: ${suggestion.nameEn} (${expertCode})`
+      );
+    }
 
     res.json({ suggestion: updated, expert });
   } catch (err) {
@@ -1546,6 +1600,270 @@ adminRouter.delete('/posters/:id', async (req, res, next) => {
   try {
     await prisma.poster.delete({ where: { id: Number(req.params.id) } });
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------- WALLET MANAGEMENT ----------------
+adminRouter.get('/wallets', requireAdmin, async (_req, res, next) => {
+  try {
+    const [pointValueRupees, defaultConsultationFee, salesPersons, experts, customers, transactions] = await Promise.all([
+      getPointValueRupees(),
+      getDefaultConsultationFee(),
+      prisma.salesPerson.findMany({
+        select: {
+          id: true,
+          salesCode: true,
+          name: true,
+          email: true,
+          mobile: true,
+          walletPoints: true,
+          active: true,
+          _count: { select: { suggestions: true, referredCustomers: true } }
+        },
+        orderBy: { id: 'asc' }
+      }),
+      prisma.expert.findMany({
+        select: {
+          id: true,
+          expertCode: true,
+          nameEn: true,
+          nameHi: true,
+          email: true,
+          whatsapp: true,
+          walletPoints: true,
+          consultationFee: true,
+          active: true
+        },
+        orderBy: { id: 'asc' }
+      }),
+      prisma.customer.findMany({
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          walletBalance: true,
+          referredBySales: { select: { id: true, salesCode: true, name: true } },
+          createdAt: true
+        },
+        orderBy: { id: 'desc' }
+      }),
+      prisma.walletTransaction.findMany({
+        include: {
+          salesPerson: { select: { id: true, name: true, salesCode: true } },
+          expert: { select: { id: true, nameEn: true, expertCode: true } },
+          customer: { select: { id: true, name: true, email: true } }
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 150
+      })
+    ]);
+
+    const totalSalesPoints = salesPersons.reduce((acc, s) => acc + (s.walletPoints || 0), 0);
+    const totalExpertPoints = experts.reduce((acc, e) => acc + (e.walletPoints || 0), 0);
+    const totalCustomerBalance = customers.reduce((acc, c) => acc + Number(c.walletBalance || 0), 0);
+
+    res.json({
+      pointValueRupees,
+      defaultConsultationFee,
+      summary: {
+        totalSalesPoints,
+        totalSalesRupees: Number((totalSalesPoints * pointValueRupees).toFixed(2)),
+        totalExpertPoints,
+        totalExpertRupees: Number((totalExpertPoints * pointValueRupees).toFixed(2)),
+        totalCustomerBalance: Number(totalCustomerBalance.toFixed(2))
+      },
+      salesPersons: salesPersons.map((s) => ({
+        ...s,
+        rupeeValue: Number((s.walletPoints * pointValueRupees).toFixed(2))
+      })),
+      experts: experts.map((e) => ({
+        ...e,
+        consultationFee: Number(e.consultationFee || 0),
+        rupeeValue: Number((e.walletPoints * pointValueRupees).toFixed(2))
+      })),
+      customers: customers.map((c) => ({
+        ...c,
+        walletBalance: Number(c.walletBalance || 0)
+      })),
+      transactions
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/wallets/settings', requireAdmin, async (req, res, next) => {
+  try {
+    const pointValue = Number(req.body?.pointValueRupees);
+    const consultFee = Number(req.body?.defaultConsultationFee);
+
+    if (Number.isFinite(pointValue) && pointValue > 0) {
+      await prisma.setting.upsert({
+        where: { key: 'point_value_rupees' },
+        update: { value: String(pointValue), valueEn: String(pointValue), valueHi: String(pointValue) },
+        create: { key: 'point_value_rupees', value: String(pointValue), valueEn: String(pointValue), valueHi: String(pointValue) }
+      });
+    }
+    if (Number.isFinite(consultFee) && consultFee >= 0) {
+      await prisma.setting.upsert({
+        where: { key: 'consultation_fee' },
+        update: { value: String(consultFee), valueEn: String(consultFee), valueHi: String(consultFee) },
+        create: { key: 'consultation_fee', value: String(consultFee), valueEn: String(consultFee), valueHi: String(consultFee) }
+      });
+    }
+    res.json({
+      pointValueRupees: await getPointValueRupees(),
+      defaultConsultationFee: await getDefaultConsultationFee()
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/sales/:id/reset', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const reasonNote = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin reset points to 0';
+    const rate = await getPointValueRupees();
+    const result = await prisma.$transaction(async (tx) => {
+      const sp = await tx.salesPerson.findUnique({ where: { id }, select: { id: true, walletPoints: true } });
+      if (!sp) return null;
+      const prev = sp.walletPoints || 0;
+      const updated = await tx.salesPerson.update({ where: { id }, data: { walletPoints: 0 } });
+      await tx.walletTransaction.create({
+        data: {
+          ownerType: 'SALES',
+          salesPersonId: id,
+          type: 'RESET',
+          points: -prev,
+          amount: Number((-prev * rate).toFixed(2)),
+          reason: 'ADMIN_RESET',
+          description: reasonNote
+        }
+      });
+      return updated;
+    });
+    if (!result) {
+      res.status(404).json({ error: 'Sales person not found' });
+      return;
+    }
+    res.json({ ok: true, walletPoints: 0 });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/sales/:id/adjust', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const points = Math.trunc(Number(req.body?.points));
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin adjustment';
+    if (!Number.isFinite(points) || points === 0) {
+      res.status(400).json({ error: 'Non-zero integer points required' });
+      return;
+    }
+    const result = await creditSalesPoints(id, points, 'ADMIN_ADJUSTMENT', description);
+    res.json({ ok: true, walletPoints: result.sales.walletPoints });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/experts/:id/add', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const points = Math.trunc(Number(req.body?.points));
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin credited points';
+    if (!Number.isFinite(points) || points === 0) {
+      res.status(400).json({ error: 'Non-zero integer points required' });
+      return;
+    }
+    const result = await creditExpertPoints(id, points, 'ADMIN_CREDIT', description);
+    res.json({ ok: true, walletPoints: result.expert.walletPoints });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/experts/:id/reset', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin reset points to 0';
+    const rate = await getPointValueRupees();
+    const result = await prisma.$transaction(async (tx) => {
+      const exp = await tx.expert.findUnique({ where: { id }, select: { id: true, walletPoints: true } });
+      if (!exp) return null;
+      const prev = exp.walletPoints || 0;
+      const updated = await tx.expert.update({ where: { id }, data: { walletPoints: 0 } });
+      await tx.walletTransaction.create({
+        data: {
+          ownerType: 'EXPERT',
+          expertId: id,
+          type: 'RESET',
+          points: -prev,
+          amount: Number((-prev * rate).toFixed(2)),
+          reason: 'ADMIN_RESET',
+          description
+        }
+      });
+      return updated;
+    });
+    if (!result) {
+      res.status(404).json({ error: 'Expert not found' });
+      return;
+    }
+    res.json({ ok: true, walletPoints: 0 });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/customers/:id/recharge', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const amount = Number(req.body?.amount);
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin wallet recharge';
+    if (!Number.isFinite(amount) || amount <= 0) {
+      res.status(400).json({ error: 'Positive amount in ₹ required' });
+      return;
+    }
+    const result = await creditCustomerWallet(id, amount, 'CUSTOMER_RECHARGE', description);
+    res.json({ ok: true, walletBalance: Number(result.customer.walletBalance || 0) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/wallets/customers/:id/reset', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : 'Admin reset wallet balance to ₹0';
+    const result = await prisma.$transaction(async (tx) => {
+      const cust = await tx.customer.findUnique({ where: { id }, select: { id: true, walletBalance: true } });
+      if (!cust) return null;
+      const prev = Number(cust.walletBalance || 0);
+      const updated = await tx.customer.update({ where: { id }, data: { walletBalance: 0 } });
+      await tx.walletTransaction.create({
+        data: {
+          ownerType: 'CUSTOMER',
+          customerId: id,
+          type: 'RESET',
+          points: 0,
+          amount: -prev,
+          reason: 'ADMIN_RESET',
+          description
+        }
+      });
+      return updated;
+    });
+    if (!result) {
+      res.status(404).json({ error: 'Customer not found' });
+      return;
+    }
+    res.json({ ok: true, walletBalance: 0 });
   } catch (err) {
     next(err);
   }

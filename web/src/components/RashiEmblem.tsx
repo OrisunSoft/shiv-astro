@@ -5,7 +5,7 @@ export function RashiEmblem({ id, className = 'w-9 h-9' }: { id: string; classNa
   const commonRing = (
     <>
       <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.2" />
-      <circle cx="32" cy="32" r="24" fill="none" stroke="#C9A24A" strokeWidth="1.5" strokeDasharray="3 2.5" />
+      <circle cx="32" cy="32" r="24" fill="none" stroke="#B91C1C" strokeWidth="1.5" strokeDasharray="3 2.5" />
     </>
   );
 

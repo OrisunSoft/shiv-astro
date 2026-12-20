@@ -11,6 +11,7 @@ import { AdminEvents } from '@/components/admin/AdminEvents';
 import { AdminKundlis } from '@/components/admin/AdminKundlis';
 import { AdminSalesTeam, AdminExpertSuggestions } from '@/components/admin/AdminSalesAndSuggestions';
 import { AdminPosters } from '@/components/admin/AdminPosters';
+import { AdminWallets } from '@/components/admin/AdminWallets';
 import { ExpertPortalContent } from '@/components/ExpertPortalContent';
 
 interface AdminUser {
@@ -27,6 +28,7 @@ type TabKey =
   | 'experts'
   | 'suggestions'
   | 'sales'
+  | 'wallets'
   | 'posters'
   | 'events'
   | 'kundlis'
@@ -46,6 +48,7 @@ const LABELS: Record<TabKey, { en: string; hi: string; adminOnly?: boolean }> = 
   experts: { en: 'Experts', hi: 'विशेषज्ञ' },
   suggestions: { en: 'Expert Suggestions', hi: 'विशेषज्ञ सुझाव', adminOnly: true },
   sales: { en: 'Sales Team', hi: 'सेल्स टीम', adminOnly: true },
+  wallets: { en: 'Wallets & Points', hi: 'वॉलेट एवं पॉइंट्स', adminOnly: true },
   posters: { en: 'Posters', hi: 'पोस्टर' },
   events: { en: 'Events', hi: 'कार्यक्रम' },
   kundlis: { en: 'Kundlis', hi: 'निर्मित कुंडलियाँ' },
@@ -299,6 +302,7 @@ export default function AdminPage() {
           {tab === 'experts' && <AdminExperts lang={lang} />}
           {tab === 'suggestions' && user.role === 'ADMIN' && <AdminExpertSuggestions lang={lang} />}
           {tab === 'sales' && user.role === 'ADMIN' && <AdminSalesTeam lang={lang} />}
+          {tab === 'wallets' && user.role === 'ADMIN' && <AdminWallets lang={lang} />}
           {tab === 'posters' && <AdminPosters lang={lang} />}
           {tab === 'events' && <AdminEvents lang={lang} />}
           {tab === 'kundlis' && <AdminKundlis lang={lang} />}

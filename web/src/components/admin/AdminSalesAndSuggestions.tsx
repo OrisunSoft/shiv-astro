@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, Eye, FileText, MessageCircle, Plus, Trash2, UserCheck, X, XCircle } from 'lucide-react';
-import { adminFetch } from '@/lib/adminApi';
+import { adminFetch, adminUploadFile } from '@/lib/adminApi';
 import { API_URL, assetUrl } from '@/lib/api';
 
 interface SalesRow {
@@ -13,6 +13,7 @@ interface SalesRow {
   mobile: string | null;
   gender: string | null;
   aadhaarNo: string | null;
+  panCardNo?: string | null;
   address: string | null;
   city: string | null;
   district: string | null;
@@ -20,7 +21,9 @@ interface SalesRow {
   pincode: string | null;
   resumeSummary: string | null;
   resumeUrl: string | null;
+  educationDocUrl?: string | null;
   photoUrl: string | null;
+  certificateUrl: string | null;
   active: boolean;
   createdAt: string;
   _count?: { suggestions: number };
@@ -69,11 +72,14 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
     mobile: '',
     gender: 'male',
     aadhaarNo: '',
+    panCardNo: '',
     city: '',
     district: '',
     state: '',
     pincode: '',
     address: '',
+    educationDocUrl: '',
+    certificateUrl: '',
     active: true
   });
 
@@ -101,11 +107,14 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
       mobile: '',
       gender: 'male',
       aadhaarNo: '',
+      panCardNo: '',
       city: '',
       district: '',
       state: '',
       pincode: '',
       address: '',
+      educationDocUrl: '',
+      certificateUrl: '',
       active: true
     });
   };
@@ -226,6 +235,16 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
             </select>
           </div>
           <div>
+            <label className="block text-xs font-semibold mb-1">{isHi ? 'पैन कार्ड नंबर (PAN)' : 'PAN Card Number'}</label>
+            <input
+              type="text"
+              value={form.panCardNo}
+              onChange={(e) => setForm({ ...form, panCardNo: e.target.value.toUpperCase() })}
+              placeholder="ABCDE1234F"
+              className="w-full px-3 py-2 rounded-xl border border-gold/40 bg-ivory text-sm uppercase font-mono"
+            />
+          </div>
+          <div>
             <label className="block text-xs font-semibold mb-1">{isHi ? 'शहर / जिला' : 'City / District'}</label>
             <input
               type="text"
@@ -261,6 +280,57 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
               onChange={(e) => setForm({ ...form, active: e.target.checked })}
             />
             <label htmlFor="sales-active" className="text-xs font-semibold">{isHi ? 'सक्रिय (Active)' : 'Active'}</label>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-3">
+            <label className="cursor-pointer px-3.5 py-2 rounded-xl border border-dashed border-gold bg-ivory text-xs font-semibold inline-flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-royal" />
+              <span>
+                {form.certificateUrl
+                  ? isHi
+                    ? 'प्रमाणपत्र अपलोड हो गया ✓'
+                    : 'Certificate Uploaded ✓'
+                  : isHi
+                  ? 'प्रमाणपत्र अपलोड करें (Image/PDF)'
+                  : 'Upload Certificate (Image/PDF)'}
+              </span>
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const kind = f.type === 'application/pdf' ? 'pdf-preview' : 'image';
+                    const url = await adminUploadFile(f, kind);
+                    setForm((prev) => ({ ...prev, certificateUrl: url }));
+                  }
+                }}
+              />
+            </label>
+            <label className="cursor-pointer px-3.5 py-2 rounded-xl border border-dashed border-gold bg-ivory text-xs font-semibold inline-flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-[#991B1B]" />
+              <span>
+                {form.educationDocUrl
+                  ? isHi
+                    ? 'शिक्षा PDF अपलोड हो गया ✓'
+                    : 'Education PDF Uploaded ✓'
+                  : isHi
+                  ? 'शैक्षणिक दस्तावेज़ PDF अपलोड करें'
+                  : 'Upload Education Document (PDF)'}
+              </span>
+              <input
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const url = await adminUploadFile(f, 'pdf-private');
+                    setForm((prev) => ({ ...prev, educationDocUrl: url }));
+                  }
+                }}
+              />
+            </label>
           </div>
           <div className="sm:col-span-2 lg:col-span-3 flex items-center gap-3">
             <button type="submit" className="gold-btn px-5 py-2 rounded-full text-xs font-bold">
@@ -304,7 +374,7 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
                 </span>
               </div>
               <div className="text-xs text-navy/80 space-y-1 pt-2 border-t border-gold/20">
-                <p><strong>{isHi ? 'आधार:' : 'Aadhaar:'}</strong> {r.aadhaarNo || '-'} | <strong>{isHi ? 'लिंग:' : 'Gender:'}</strong> {r.gender || '-'}</p>
+                <p><strong>{isHi ? 'आधार:' : 'Aadhaar:'}</strong> {r.aadhaarNo || '-'} | <strong>{isHi ? 'पैन:' : 'PAN:'}</strong> {r.panCardNo || '-'}</p>
                 <p><strong>{isHi ? 'पता:' : 'Address:'}</strong> {[r.address, r.city, r.district, r.state, r.pincode].filter(Boolean).join(', ') || '-'}</p>
                 {r.resumeSummary && <p className="line-clamp-2"><strong>{isHi ? 'रिज्यूमे:' : 'Resume:'}</strong> {r.resumeSummary}</p>}
                 <p className="text-royal font-semibold">
@@ -331,6 +401,17 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
                     {isHi ? 'रिज्यूमे PDF' : 'Resume PDF'}
                   </a>
                 )}
+                {r.educationDocUrl && (
+                  <a
+                    href={`${API_URL}/api/admin/sales/${r.id}/education`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    {isHi ? 'शिक्षा PDF' : 'Education PDF'}
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -342,11 +423,14 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
                       mobile: r.mobile || '',
                       gender: r.gender || 'male',
                       aadhaarNo: r.aadhaarNo || '',
+                      panCardNo: r.panCardNo || '',
                       city: r.city || '',
                       district: r.district || '',
                       state: r.state || '',
                       pincode: r.pincode || '',
                       address: r.address || '',
+                      educationDocUrl: r.educationDocUrl || '',
+                      certificateUrl: r.certificateUrl || '',
                       active: r.active
                     });
                     setShowForm(true);
@@ -395,6 +479,7 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
               <p><strong>{isHi ? 'मोबाइल:' : 'Mobile:'}</strong> {viewingRow.mobile || '-'}</p>
               <p><strong>{isHi ? 'लिंग:' : 'Gender:'}</strong> {viewingRow.gender || '-'}</p>
               <p><strong>{isHi ? 'आधार नंबर:' : 'Aadhaar No:'}</strong> {viewingRow.aadhaarNo || '-'}</p>
+              <p><strong>{isHi ? 'पैन कार्ड:' : 'PAN Card:'}</strong> {viewingRow.panCardNo || '-'}</p>
               <p><strong>{isHi ? 'शहर / जिला:' : 'City / District:'}</strong> {[viewingRow.city, viewingRow.district].filter(Boolean).join(', ') || '-'}</p>
               <p><strong>{isHi ? 'राज्य / पिनकोड:' : 'State / Pincode:'}</strong> {[viewingRow.state, viewingRow.pincode].filter(Boolean).join(' - ') || '-'}</p>
               <p className="sm:col-span-2"><strong>{isHi ? 'पूरा पता:' : 'Full Address:'}</strong> {viewingRow.address || '-'}</p>
@@ -407,10 +492,21 @@ export function AdminSalesTeam({ lang }: { lang: 'en' | 'hi' }) {
                   href={`${API_URL}/api/admin/sales/${viewingRow.id}/resume`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="gold-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold mt-2"
+                  className="gold-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold mt-2 mr-2"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   {isHi ? 'अपलोड किया गया रिज्यूमे PDF देखें' : 'Open Uploaded Resume PDF'}
+                </a>
+              )}
+              {viewingRow.educationDocUrl && (
+                <a
+                  href={`${API_URL}/api/admin/sales/${viewingRow.id}/education`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-full bg-navy text-pearl inline-flex items-center gap-1.5 text-xs font-bold mt-2"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  {isHi ? 'शैक्षणिक दस्तावेज़ PDF देखें' : 'Open Education PDF'}
                 </a>
               )}
             </div>

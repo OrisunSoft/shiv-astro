@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { Star, CheckCircle2, MessageCircle } from 'lucide-react';
+import { Star, CheckCircle2, MessageCircle, Wallet } from 'lucide-react';
 import { API_URL, assetUrl, pickLang } from '@/lib/api';
 import { Expert } from '@/lib/types';
 
@@ -26,13 +26,43 @@ export function TalkToExpertClient({
   const [mobile, setMobile] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [birthTime, setBirthTime] = useState('');
+  const [motherName, setMotherName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [grandfatherName, setGrandfatherName] = useState('');
+  const [grandmotherName, setGrandmotherName] = useState('');
+  const [varna, setVarna] = useState('');
+  const [gotra, setGotra] = useState('');
   const [question, setQuestion] = useState('');
   const [consent, setConsent] = useState(false);
   const [website, setWebsite] = useState(''); // honeypot
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ bookingId: number; waLink: string } | null>(null);
+  const [result, setResult] = useState<{
+    bookingId: number;
+    waLink: string;
+    feeCharged?: number;
+    paidFromWallet?: boolean;
+    walletBalance?: number | null;
+  } | null>(null);
+  const [customerWallet, setCustomerWallet] = useState<{ balance: number; fee: number } | null>(null);
+  const [useWallet, setUseWallet] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/customer/me`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((me) => {
+        if (me?.customer) {
+          const bal = Number(me.customer.walletBalance || 0);
+          const fee = Number(me.consultationFee ?? 251);
+          setCustomerWallet({ balance: bal, fee });
+          setUseWallet(bal >= fee && fee > 0);
+          if (!name && me.customer.name) setName(me.customer.name);
+          if (!mobile && me.customer.mobile) setMobile(String(me.customer.mobile).replace(/\D/g, '').slice(-10));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,15 +78,23 @@ export function TalkToExpertClient({
       const res = await fetch(`${API_URL}/api/consultations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           name: name.trim(),
           place: place.trim(),
           mobile: mobile.trim(),
           birthDate,
           birthTime: birthTime.trim() || null,
+          motherName: motherName.trim() || null,
+          fatherName: fatherName.trim() || null,
+          grandfatherName: grandfatherName.trim() || null,
+          grandmotherName: grandmotherName.trim() || null,
+          varna: varna.trim() || null,
+          gotra: gotra.trim() || null,
           question: question.trim() || null,
           language: locale === 'hi' ? 'hi' : 'en',
           expertId,
+          useWallet: customerWallet ? useWallet : false,
           consent: true,
           website
         })
@@ -64,6 +102,9 @@ export function TalkToExpertClient({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Booking failed');
       setResult(json);
+      if (json.paidFromWallet && typeof json.walletBalance === 'number' && customerWallet) {
+        setCustomerWallet({ ...customerWallet, balance: json.walletBalance });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -131,8 +172,17 @@ export function TalkToExpertClient({
             <CheckCircle2 className="w-12 h-12 text-emerald mx-auto" />
             <h3 className="text-xl font-bold text-navy">{t('successTitle')}</h3>
             <p className="text-sm text-navy/80">{t('successDesc')}</p>
-            <div className="p-3 rounded-xl bg-sand/60 border border-gold/40 text-sm">
-              {t('bookingId')}: <strong className="text-navy">#{result.bookingId}</strong>
+            <div className="p-3 rounded-xl bg-sand/60 border border-gold/40 text-sm space-y-1">
+              <div>
+                {t('bookingId')}: <strong className="text-navy">#{result.bookingId}</strong>
+              </div>
+              {result.paidFromWallet && (
+                <div className="text-xs font-semibold text-emerald">
+                  {locale === 'hi'
+                    ? `वॉलेट से ₹${result.feeCharged} काटे गए। शेष बैलेंस: ₹${result.walletBalance}`
+                    : `Deducted ₹${result.feeCharged} from wallet. Remaining balance: ₹${result.walletBalance}`}
+                </div>
+              )}
             </div>
             {result.waLink && (
               <a
@@ -255,6 +305,77 @@ export function TalkToExpertClient({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'माता का नाम (Mother Name)' : "Mother's Name"}
+                </label>
+                <input
+                  type="text"
+                  value={motherName}
+                  onChange={(e) => setMotherName(e.target.value)}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'पिता का नाम (Father Name)' : "Father's Name"}
+                </label>
+                <input
+                  type="text"
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'दादा का नाम (Grandfather Name)' : "Grandfather's Name"}
+                </label>
+                <input
+                  type="text"
+                  value={grandfatherName}
+                  onChange={(e) => setGrandfatherName(e.target.value)}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'दादी का नाम (Grandmother Name)' : "Grandmother's Name"}
+                </label>
+                <input
+                  type="text"
+                  value={grandmotherName}
+                  onChange={(e) => setGrandmotherName(e.target.value)}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'वर्ण (Varna)' : 'Varna'}
+                </label>
+                <input
+                  type="text"
+                  value={varna}
+                  onChange={(e) => setVarna(e.target.value)}
+                  placeholder={locale === 'hi' ? 'जैसे: ब्राह्मण / क्षत्रिय / वैश्य / शूद्र' : 'e.g. Brahmin, Kshatriya...'}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {locale === 'hi' ? 'गोत्र (Gotra)' : 'Gotra'}
+                </label>
+                <input
+                  type="text"
+                  value={gotra}
+                  onChange={(e) => setGotra(e.target.value)}
+                  placeholder={locale === 'hi' ? 'जैसे: भारद्वाज, कश्यप...' : 'e.g. Bharadwaj, Kashyap...'}
+                  className="w-full rounded-xl border border-gold/40 bg-ivory px-3 py-2 text-sm min-h-[42px]"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-sm font-medium mb-1">{t('question')}</label>
               <textarea
@@ -264,6 +385,49 @@ export function TalkToExpertClient({
                 className="w-full rounded-xl border border-gold/40 bg-ivory px-3.5 py-2 text-sm"
               />
             </div>
+
+            {!customerWallet ? (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1.5">
+                <p className="font-bold">
+                  {locale === 'hi'
+                    ? 'ज्योतिषाचार्य से परामर्श लेने के लिए ग्राहक लॉगिन एवं वॉलेट बैलेंस आवश्यक है।'
+                    : 'Customer login & wallet balance required to consult an expert.'}
+                </p>
+                <a href={`/${locale}/login`} className="inline-block font-bold text-[#991B1B] underline">
+                  {locale === 'hi' ? 'लॉगिन / साइनअप करें →' : 'Login / Sign Up →'}
+                </a>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-ivory border border-gold/40 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-navy">
+                    <Wallet className="w-4 h-4 text-[#991B1B]" />
+                    {locale === 'hi' ? 'मेरा वॉलेट बैलेंस' : 'My Wallet Balance'}
+                  </span>
+                  <span className={`font-bold ${customerWallet.balance >= customerWallet.fee ? 'text-emerald' : 'text-[#991B1B]'}`}>
+                    ₹{customerWallet.balance.toFixed(2)}
+                  </span>
+                </div>
+                {customerWallet.balance < customerWallet.fee ? (
+                  <div className="text-xs text-[#991B1B] font-semibold space-y-1">
+                    <p>
+                      {locale === 'hi'
+                        ? `अपर्याप्त बैलेंस! परामर्श शुल्क ₹${customerWallet.fee} है। कृपया पहले वॉलेट रीचार्ज करें।`
+                        : `Insufficient balance! Advice fee is ₹${customerWallet.fee}. Please recharge your wallet first.`}
+                    </p>
+                    <a href={`/${locale}/account`} className="inline-block underline font-bold text-navy">
+                      {locale === 'hi' ? 'वॉलेट रीचार्ज / WhatsApp पुष्टि हेतु खाता खोलें →' : 'Go to Account to Recharge →'}
+                    </a>
+                  </div>
+                ) : (
+                  <p className="text-xs text-emerald font-semibold">
+                    {locale === 'hi'
+                      ? `परामर्श शुल्क (₹${customerWallet.fee}) आपके वॉलेट से काटा जाएगा।`
+                      : `Consultation fee (₹${customerWallet.fee}) will be deducted from your wallet.`}
+                  </p>
+                )}
+              </div>
+            )}
 
             <label className="flex items-start gap-2.5 text-xs text-navy/85 cursor-pointer">
               <input
@@ -277,8 +441,8 @@ export function TalkToExpertClient({
 
             <button
               type="submit"
-              disabled={submitting}
-              className="gold-btn w-full py-3 rounded-full text-sm min-h-[48px]"
+              disabled={submitting || !customerWallet || customerWallet.balance < customerWallet.fee}
+              className="gold-btn w-full py-3 rounded-full text-sm min-h-[48px] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? t('submitting') : t('submit')}
             </button>

@@ -8,7 +8,7 @@ import { MotionReveal } from './MotionReveal';
 
 export function AcharyaBannerSection({ locale }: { locale: string }) {
   return (
-    <section className="bg-gradient-to-b from-[#FFFCF5] via-sky-soft/60 to-pista/40 border-b border-gold/30 py-4 sm:py-6">
+    <section className="bg-gradient-to-b from-[#FAF8F5] via-sand/60 to-[#FAF8F5] border-b border-gold/25 py-4 sm:py-6">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4">
         {/* Invocations Strip */}
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1.5 text-xs sm:text-sm font-semibold text-navy/85 text-center">

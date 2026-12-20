@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
+import { creditSalesPoints, getDefaultConsultationFee, getPointValueRupees } from '../lib/wallet.js';
 import { AUTH_COOKIE_NAME, CSRF_COOKIE_NAME, signAuthToken } from '../middleware/auth.js';
 
 export const portalRouter = Router();
@@ -36,7 +37,8 @@ const signupSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().toLowerCase(),
   mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile required'),
-  password: z.string().min(6).max(100)
+  password: z.string().min(6).max(100),
+  referralCode: z.string().trim().max(40).optional().nullable()
 });
 
 const loginSchema = z.object({
@@ -186,16 +188,41 @@ portalRouter.post('/customer/signup', authLimiter, async (req: Request, res: Res
     res.status(409).json({ error: 'Email already registered. Please login.' });
     return;
   }
+
+  let referredBySalesId: number | null = null;
+  const cleanReferral = parsed.data.referralCode?.trim().toUpperCase() || '';
+  if (cleanReferral) {
+    const referrer = await prisma.salesPerson.findFirst({
+      where: { salesCode: cleanReferral, active: true },
+      select: { id: true, salesCode: true }
+    });
+    if (!referrer) {
+      res.status(400).json({ error: 'Invalid referral ID. Please check the Sales ID (e.g. SAG-SLS-001) or leave it blank.' });
+      return;
+    }
+    referredBySalesId = referrer.id;
+  }
+
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
   const customer = await prisma.customer.create({
     data: {
       name: parsed.data.name,
       email: parsed.data.email,
       mobile: parsed.data.mobile,
-      passwordHash
+      passwordHash,
+      referredBySalesId
     },
-    select: { id: true, name: true, email: true, mobile: true, createdAt: true }
+    select: { id: true, name: true, email: true, mobile: true, walletBalance: true, createdAt: true }
   });
+
+  if (referredBySalesId) {
+    await creditSalesPoints(
+      referredBySalesId,
+      1,
+      'CUSTOMER_REFERRAL',
+      `Customer signup referral: ${customer.name} (${customer.email})`
+    );
+  }
 
   const token = jwt.sign({ customerId: customer.id, email: customer.email, role: 'CUSTOMER' }, env.JWT_SECRET, {
     expiresIn: '7d'
@@ -253,7 +280,7 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
     }
     const customer = await prisma.customer.findUnique({
       where: { id: decoded.customerId },
-      select: { id: true, name: true, email: true, mobile: true, createdAt: true }
+      select: { id: true, name: true, email: true, mobile: true, walletBalance: true, referredBySalesId: true, createdAt: true }
     });
     if (!customer) {
       res.status(401).json({ error: 'Account not found' });
@@ -265,7 +292,7 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
       new Set([customer.mobile, cleanMob, `+91${cleanMob}`, `91${cleanMob}`])
     );
 
-    const [consultations, orders, kundlis, settingsRows] = await Promise.all([
+    const [consultations, orders, kundlis, settingsRows, walletTransactions, consultationFee] = await Promise.all([
       prisma.consultation.findMany({
         where: { OR: [{ customerId: customer.id }, { mobile: { in: mobileVariants } }] },
         include: { expert: { select: { id: true, nameEn: true, nameHi: true, expertCode: true, photoUrl: true } } },
@@ -287,8 +314,30 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
         take: 20
       }),
       prisma.setting.findMany({
-        where: { key: { in: ['upi_id', 'upi_qr_url', 'whatsapp_number', 'call_number'] } }
-      })
+        where: {
+          key: {
+            in: [
+              'upi_id',
+              'upi_qr_url',
+              'whatsapp_number',
+              'call_number',
+              'social_instagram',
+              'social_facebook',
+              'social_twitter',
+              'social_youtube',
+              'email',
+              'website_url',
+              'address'
+            ]
+          }
+        }
+      }),
+      prisma.walletTransaction.findMany({
+        where: { customerId: customer.id },
+        orderBy: { createdAt: 'desc' },
+        take: 50
+      }),
+      getDefaultConsultationFee()
     ]);
 
     const paymentSettings: Record<string, string> = {};
@@ -297,7 +346,18 @@ portalRouter.get('/customer/me', async (req: Request, res: Response) => {
       if (val) paymentSettings[s.key] = val;
     }
 
-    res.json({ customer, consultations, orders, kundlis, paymentSettings });
+    res.json({
+      customer: {
+        ...customer,
+        walletBalance: Number(customer.walletBalance || 0)
+      },
+      consultations,
+      orders,
+      kundlis,
+      paymentSettings,
+      walletTransactions,
+      consultationFee
+    });
   } catch {
     res.status(401).json({ error: 'Invalid or expired session' });
   }
@@ -373,10 +433,13 @@ portalRouter.get('/expert/me', async (req: Request, res: Response) => {
         bioEn: true,
         bioHi: true,
         photoUrl: true,
+        certificateUrl: true,
         experienceYears: true,
         languages: true,
         whatsapp: true,
         rating: true,
+        walletPoints: true,
+        consultationFee: true,
         active: true,
         createdAt: true
       }
@@ -386,7 +449,7 @@ portalRouter.get('/expert/me', async (req: Request, res: Response) => {
       return;
     }
 
-    const [consultations, events, settingsRows] = await Promise.all([
+    const [consultations, events, settingsRows, walletTransactions, pointValueRupees] = await Promise.all([
       prisma.consultation.findMany({
         where: { OR: [{ expertId: expert.id }, { expertId: null }] },
         orderBy: { createdAt: 'desc' },
@@ -407,8 +470,30 @@ portalRouter.get('/expert/me', async (req: Request, res: Response) => {
         orderBy: { eventDate: 'asc' }
       }),
       prisma.setting.findMany({
-        where: { key: { in: ['upi_id', 'upi_qr_url', 'whatsapp_number', 'call_number'] } }
-      })
+        where: {
+          key: {
+            in: [
+              'upi_id',
+              'upi_qr_url',
+              'whatsapp_number',
+              'call_number',
+              'social_instagram',
+              'social_facebook',
+              'social_twitter',
+              'social_youtube',
+              'email',
+              'website_url',
+              'address'
+            ]
+          }
+        }
+      }),
+      prisma.walletTransaction.findMany({
+        where: { expertId: expert.id },
+        orderBy: { createdAt: 'desc' },
+        take: 50
+      }),
+      getPointValueRupees()
     ]);
 
     const paymentSettings: Record<string, string> = {};
@@ -417,7 +502,14 @@ portalRouter.get('/expert/me', async (req: Request, res: Response) => {
       if (val) paymentSettings[s.key] = val;
     }
 
-    res.json({ expert, consultations, events, paymentSettings });
+    const wallet = {
+      points: expert.walletPoints,
+      pointValueRupees,
+      rupeeValue: Number((expert.walletPoints * pointValueRupees).toFixed(2)),
+      transactions: walletTransactions
+    };
+
+    res.json({ expert, consultations, events, paymentSettings, wallet });
   } catch {
     res.status(401).json({ error: 'Invalid or expired session' });
   }

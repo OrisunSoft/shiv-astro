@@ -15,6 +15,7 @@ export default function CustomerSignupPage() {
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,7 @@ export default function CustomerSignupPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ name, email, mobile, password })
+        body: JSON.stringify({ name, email, mobile, password, referralCode: referralCode.trim() || null })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -119,6 +120,18 @@ export default function CustomerSignupPage() {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-navy mb-1">
+              {isHi ? 'रेफरल आईडी (वैकल्पिक — जैसे SAG-SLS-001)' : 'Referral ID (Optional — e.g. SAG-SLS-001)'}
+            </label>
+            <input
+              type="text"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              placeholder="SAG-SLS-001"
+              className="w-full px-4 py-2.5 rounded-xl border border-gold/40 bg-ivory text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-gold"
+            />
           </div>
           {error && <p className="text-xs text-ruby font-medium">{error}</p>}
           <button type="submit" disabled={loading} className="gold-btn w-full py-3 rounded-full text-sm font-semibold">

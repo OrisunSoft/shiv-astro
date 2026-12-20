@@ -1,17 +1,32 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2, Sparkles, FileText, Eye, Trash2 } from 'lucide-react';
+import { Calendar, MapPin, Phone, User, Printer, Download, QrCode, BadgeCheck, MessageCircle, CheckCircle2, Sparkles, FileText, Eye, Trash2, Wallet } from 'lucide-react';
 import { API_URL, assetUrl } from '@/lib/api';
 import { KundliResponse } from '@/lib/types';
 import { KundliWorkspace } from './KundliWorkspace';
 import { downloadKundliPdf } from './KundliPdfGenerator';
 import { Link } from '@/i18n/routing';
+import { DigitalIdCard } from './DigitalIdCard';
 
-export type ExpertSection = 'dashboard' | 'kundli' | 'kundlis' | 'events' | 'enquiries' | 'scanner';
+export type ExpertSection = 'dashboard' | 'kundli' | 'kundlis' | 'events' | 'enquiries' | 'scanner' | 'wallet';
 
 export interface ExpertMeResponse {
+  wallet?: {
+    points: number;
+    pointValueRupees: number;
+    rupeeValue: number;
+    transactions: Array<{
+      id: number;
+      type: string;
+      points: number;
+      amount: string | number;
+      reason: string;
+      description: string | null;
+      createdAt: string;
+    }>;
+  };
   expert: {
     id: number;
     expertCode: string | null;
@@ -21,6 +36,7 @@ export interface ExpertMeResponse {
     specialityEn: string | null;
     specialityHi: string | null;
     photoUrl: string | null;
+    certificateUrl?: string | null;
     experienceYears: number;
     languages: string | null;
     whatsapp: string | null;
@@ -54,6 +70,14 @@ export interface ExpertMeResponse {
   paymentSettings: {
     upi_id?: string;
     upi_qr_url?: string;
+    social_instagram?: string;
+    social_facebook?: string;
+    social_twitter?: string;
+    social_youtube?: string;
+    call_number?: string;
+    email?: string;
+    website_url?: string;
+    address?: string;
   };
 }
 
@@ -186,33 +210,33 @@ export function ExpertPortalContent({
 
       // Background ivory-gold gradient
       const grad = ctx.createLinearGradient(0, 0, 1000, 640);
-      grad.addColorStop(0, '#FFFCF5');
+      grad.addColorStop(0, '#FAF8F5');
       grad.addColorStop(0.5, '#FFF8E4');
-      grad.addColorStop(1, '#F5EEDC');
+      grad.addColorStop(1, '#F3EFE8');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1000, 640);
 
       // Gold outer border & inner frame
-      ctx.strokeStyle = '#C9A24A';
+      ctx.strokeStyle = '#B91C1C';
       ctx.lineWidth = 10;
       ctx.strokeRect(14, 14, 972, 612);
       ctx.lineWidth = 2;
       ctx.strokeRect(28, 28, 944, 584);
 
       // Top Navy Header Band
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.fillRect(28, 28, 944, 104);
 
       if (logoImg) {
         const ratio = logoImg.width / logoImg.height;
         const lh = 70;
         const lw = lh * ratio;
-        ctx.fillStyle = '#FFFCF5';
+        ctx.fillStyle = '#FAF8F5';
         ctx.fillRect(48, 42, lw + 20, 76);
         ctx.drawImage(logoImg, 58, 45, lw, lh);
       }
 
-      ctx.fillStyle = '#E9CF8A';
+      ctx.fillStyle = '#FCA5A5';
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(isHi ? 'अधिकृत पहचान पत्र' : 'OFFICIAL IDENTITY CARD', 944, 72);
@@ -223,7 +247,7 @@ export function ExpertPortalContent({
       // Photo Frame (Left)
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(58, 168, 230, 270);
-      ctx.strokeStyle = '#C9A24A';
+      ctx.strokeStyle = '#B91C1C';
       ctx.lineWidth = 4;
       ctx.strokeRect(58, 168, 230, 270);
       if (photoImg) {
@@ -232,24 +256,24 @@ export function ExpertPortalContent({
 
       // Details (Right)
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.font = 'bold 36px sans-serif';
       const displayName = isHi ? expert.nameHi || expert.nameEn : expert.nameEn;
       ctx.fillText(displayName, 326, 210, 615);
 
-      ctx.fillStyle = '#1D5FA6';
+      ctx.fillStyle = '#B91C1C';
       ctx.font = 'bold 22px sans-serif';
       const spec = isHi ? expert.specialityHi || expert.specialityEn || '' : expert.specialityEn || '';
       ctx.fillText(spec.slice(0, 62), 326, 250, 615);
 
-      ctx.strokeStyle = '#E9CF8A';
+      ctx.strokeStyle = '#FCA5A5';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(326, 274);
       ctx.lineTo(940, 274);
       ctx.stroke();
 
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.font = '22px sans-serif';
       ctx.fillText(`${isHi ? 'अनुभव' : 'Experience'}: ${expert.experienceYears} ${isHi ? 'वर्ष' : 'Years'}`, 326, 320);
       ctx.fillText(`${isHi ? 'भाषाएं' : 'Languages'}: ${expert.languages || 'Hindi, English'}`, 326, 360);
@@ -257,9 +281,9 @@ export function ExpertPortalContent({
       ctx.fillText(`${isHi ? 'ईमेल' : 'Email'}: ${expert.email || '-'}`, 326, 440);
 
       // Bottom Footer Band
-      ctx.fillStyle = '#1E1A5A';
+      ctx.fillStyle = '#1C1917';
       ctx.fillRect(28, 526, 944, 86);
-      ctx.fillStyle = '#E9CF8A';
+      ctx.fillStyle = '#FCA5A5';
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Shiv Astro Group • The Astrologer Department Of Aryavart', 500, 564);
@@ -342,101 +366,49 @@ export function ExpertPortalContent({
         >
           {isHi ? 'भुगतान स्कैनर' : 'Payment Scanner'}
         </Link>
+        <Link
+          href="/expert/wallet"
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+            section === 'wallet' ? 'bg-navy text-pearl' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5" />
+          <span>{isHi ? `मेरा वॉलेट (${data.wallet?.points ?? 0} pts)` : `My Wallet (${data.wallet?.points ?? 0} pts)`}</span>
+        </Link>
       </div>
 
-      {/* Dashboard: ID Card + Quick Overview + Payment Scanner */}
+      {/* Dashboard: 2-Sided ID Card + Certificate + Payment Scanner */}
       {section === 'dashboard' && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div id="id-card" className="lg:col-span-7 space-y-3 scroll-mt-20">
-          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <h2 className="font-heading text-xl sm:text-2xl font-bold text-navy">
-              {isHi ? 'आधिकारिक पहचान पत्र (ID Card)' : 'Official Expert ID Card'}
-            </h2>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={downloadIdCardOnly}
-                disabled={downloading}
-                className="gold-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold"
-              >
-                <Download className="w-4 h-4" />
-                {downloading ? (isHi ? 'बन रहा है...' : 'Saving...') : isHi ? 'आईडी कार्ड डाउनलोड' : 'Download ID Card'}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy text-white text-xs font-semibold"
-              >
-                <Printer className="w-4 h-4" />
-                {isHi ? 'प्रिंट' : 'Print Card'}
-              </button>
-            </div>
-          </div>
-
-          {/* Dedicated Printable ID Card (Only this prints!) */}
-          <div className="bg-gradient-to-br from-[#FFFCF5] via-[#FFF8E6] to-[#F5EEDC] border-2 border-gold rounded-2xl shadow-xl overflow-hidden min-h-[340px] flex flex-col justify-between">
-            {/* Top Navy Header */}
-            <div className="bg-navy px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-gold">
-              <div className="bg-ivory px-2.5 py-1 rounded-lg">
-                <Image src={logoSrc} alt="Shiv Astro Group" width={180} height={44} className="h-9 sm:h-10 w-auto object-contain" />
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gold-light uppercase tracking-wider">
-                  <BadgeCheck className="w-4 h-4 text-gold-light" />
-                  {isHi ? 'अधिकृत पहचान पत्र' : 'OFFICIAL ID CARD'}
-                </span>
-                <p className="font-mono text-sm font-bold text-pearl mt-0.5">ID: {expertCode}</p>
-              </div>
-            </div>
-
-            {/* Middle Body */}
-            <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-5 sm:gap-6 items-center sm:items-stretch flex-1">
-              <div className="relative w-32 h-36 sm:w-36 sm:h-40 rounded-2xl overflow-hidden border-2 border-gold shrink-0 bg-white shadow-sm">
-                <Image
-                  src={assetUrl(expert.photoUrl || '/images/expert-1.jpg')}
-                  alt={expert.nameEn}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-
-              <div className="flex-1 flex flex-col justify-between text-center sm:text-left space-y-2">
-                <div>
-                  <h3 className="font-heading text-2xl sm:text-3xl font-bold text-navy">
-                    {isHi ? expert.nameHi || expert.nameEn : expert.nameEn}
-                  </h3>
-                  <p className="text-xs sm:text-sm font-semibold text-royal mt-0.5">
-                    {isHi ? expert.specialityHi || expert.specialityEn : expert.specialityEn}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-3 border-t border-gold/30 text-xs sm:text-sm text-navy/90">
-                  <p>
-                    <strong>{isHi ? 'अनुभव:' : 'Experience:'}</strong> {expert.experienceYears} {isHi ? 'वर्ष' : 'Years'}
-                  </p>
-                  <p>
-                    <strong>{isHi ? 'भाषाएं:' : 'Languages:'}</strong> {expert.languages || 'Hindi, English'}
-                  </p>
-                  <p>
-                    <strong>{isHi ? 'संपर्क:' : 'Contact:'}</strong> {expert.whatsapp || '+91 9027120851'}
-                  </p>
-                  <p className="truncate">
-                    <strong>{isHi ? 'ईमेल:' : 'Email:'}</strong> {expert.email || '-'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Navy Footer */}
-            <div className="bg-navy/95 px-5 py-2.5 text-center border-t border-gold/50">
-              <p className="text-xs font-semibold text-gold-light">
-                Shiv Astro Group • The Astrologer Department Of Aryavart
-              </p>
-              <p className="text-[11px] text-pearl/85">
-                www.myshivastrogruop.in • Nagla Brahman, Aligarh - 202122 (UP)
-              </p>
-            </div>
-          </div>
+          <DigitalIdCard
+            lang={lang}
+            roleLabel={isHi ? 'अधिकृत ज्योतिषाचार्य पहचान पत्र' : 'OFFICIAL EXPERT ID CARD'}
+            code={expertCode}
+            name={isHi ? expert.nameHi || expert.nameEn : expert.nameEn}
+            designation={
+              expert.id === 1
+                ? isHi
+                  ? 'निदेशक एवं मुख्य ज्योतिषाचार्य'
+                  : 'Director & Chief Astrologer'
+                : isHi
+                ? 'वैदिक ज्योतिषाचार्य (विशेषज्ञ)'
+                : 'Vedic Astrologer (Expert)'
+            }
+            photoUrl={expert.photoUrl || '/images/expert-1.jpg'}
+            certificateUrl={expert.certificateUrl}
+            paymentSettings={paymentSettings}
+            rows={[
+              {
+                label: isHi ? 'विशेषज्ञता' : 'Speciality',
+                value: (isHi ? expert.specialityHi || expert.specialityEn : expert.specialityEn) || '-'
+              },
+              { label: isHi ? 'अनुभव' : 'Experience', value: `${expert.experienceYears} ${isHi ? 'वर्ष' : 'Years'}` },
+              { label: isHi ? 'भाषाएं' : 'Languages', value: expert.languages || 'Hindi, English' },
+              { label: isHi ? 'संपर्क' : 'Contact', value: expert.whatsapp || '+91 9027120851' },
+              { label: isHi ? 'ईमेल' : 'Email', value: expert.email || '-' }
+            ]}
+          />
         </div>
 
         <div id="scanner" className="lg:col-span-5 bg-pearl border border-gold/40 rounded-2xl p-6 text-center space-y-3 print:hidden scroll-mt-20">
@@ -668,6 +640,64 @@ export function ExpertPortalContent({
           )}
         </div>
       </section>
+      )}
+
+      {/* Expert Wallet Section */}
+      {section === 'wallet' && (
+        <section className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'कुल वॉलेट पॉइंट्स' : 'Total Wallet Points'}</p>
+              <p className="font-heading text-3xl font-bold text-navy mt-1">{data.wallet?.points ?? 0} pts</p>
+            </div>
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? '1 पॉइंट मूल्य' : '1 Point Value'}</p>
+              <p className="font-heading text-3xl font-bold text-emerald mt-1">₹{data.wallet?.pointValueRupees ?? 10}</p>
+            </div>
+            <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+              <p className="text-xs text-navy/70 font-semibold">{isHi ? 'कुल मूल्य (₹)' : 'Total Value (₹)'}</p>
+              <p className="font-heading text-3xl font-bold text-[#991B1B] mt-1">₹{data.wallet?.rupeeValue ?? 0}</p>
+            </div>
+          </div>
+
+          <div className="bg-pearl border border-gold/40 rounded-2xl p-5 shadow-soft">
+            <h2 className="font-heading text-xl font-bold text-navy mb-4">
+              {isHi ? 'वॉलेट लेन-देन इतिहास' : 'Wallet Transaction History'}
+            </h2>
+            {!data.wallet?.transactions?.length ? (
+              <p className="text-sm text-navy/65">{isHi ? 'अभी कोई लेन-देन नहीं है।' : 'No wallet transactions yet.'}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs sm:text-sm text-left">
+                  <thead className="border-b border-gold/30 text-navy/70">
+                    <tr>
+                      <th className="py-2 pr-3">{isHi ? 'दिनांक' : 'Date'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'प्रकार' : 'Type'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'पॉइंट्स' : 'Points'}</th>
+                      <th className="py-2 pr-3">{isHi ? 'मूल्य (₹)' : 'Value (₹)'}</th>
+                      <th className="py-2">{isHi ? 'विवरण' : 'Description'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gold/15">
+                    {data.wallet.transactions.map((t) => (
+                      <tr key={t.id}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-navy/70">{new Date(t.createdAt).toLocaleDateString()}</td>
+                        <td className="py-2.5 pr-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${t.type === 'CREDIT' ? 'bg-emerald/15 text-emerald' : 'bg-rose-100 text-rose-800'}`}>
+                            {t.type}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-bold">{t.points > 0 ? `+${t.points}` : t.points}</td>
+                        <td className="py-2.5 pr-3">₹{Number(t.amount).toFixed(2)}</td>
+                        <td className="py-2.5 text-navy/80">{t.description || t.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

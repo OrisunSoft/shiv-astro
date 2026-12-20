@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../lib/env.js';
+import { getDefaultConsultationFee, getPointValueRupees } from '../lib/wallet.js';
 import { uploadPublicImage, privateDir, publicDir } from '../middleware/upload.js';
 import { sendWhatsAppMessage, getAdminWhatsAppNumber, buildWaMeLink } from '../services/whatsapp.js';
 import { verifyDownloadToken } from '../services/signedUrl.js';
@@ -41,6 +42,7 @@ publicRouter.get('/settings/public', async (_req, res, next) => {
       'social_instagram',
       'social_youtube',
       'social_facebook',
+      'social_twitter',
       'trust_years',
       'trust_consultations',
       'trust_languages',
@@ -141,9 +143,16 @@ const consultationSchema = z.object({
   mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
   birthDate: z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid birth date'),
   birthTime: z.string().trim().max(30).optional().nullable(),
+  motherName: z.string().trim().max(120).optional().nullable(),
+  fatherName: z.string().trim().max(120).optional().nullable(),
+  grandfatherName: z.string().trim().max(120).optional().nullable(),
+  grandmotherName: z.string().trim().max(120).optional().nullable(),
+  varna: z.string().trim().max(80).optional().nullable(),
+  gotra: z.string().trim().max(80).optional().nullable(),
   question: z.string().trim().max(1000).optional().nullable(),
   language: z.enum(['hi', 'en']).default('hi'),
   expertId: z.number().int().positive().optional().nullable(),
+  useWallet: z.boolean().optional().default(true),
   consent: z.literal(true, { errorMap: () => ({ message: 'Consent is required' }) }),
   website: z.string().optional() // honeypot
 });
@@ -177,21 +186,131 @@ publicRouter.post('/consultations', consultationLimiter, async (req, res, next) 
       customerId = null;
     }
 
-    const consultation = await prisma.consultation.create({
-      data: {
-        name: data.name,
-        place: data.place,
-        mobile: `+91${data.mobile}`,
-        birthDate: new Date(data.birthDate),
-        birthTime: data.birthTime || null,
-        question: data.question || null,
-        language: data.language,
-        expertId: expert?.id ?? null,
-        customerId,
-        consent: true,
-        status: 'NEW'
+    if (!customerId) {
+      res.status(401).json({
+        error: 'Please login to your customer account and recharge your wallet to talk to an expert.'
+      });
+      return;
+    }
+
+    let feeCharged = 0;
+    let paidFromWallet = false;
+    let updatedWalletBalance: number | null = null;
+    let consultation: Awaited<ReturnType<typeof prisma.consultation.create>>;
+
+    const fee = Number(expert?.consultationFee || 0) > 0
+      ? Number(expert!.consultationFee)
+      : await getDefaultConsultationFee();
+    const pointValueRupees = await getPointValueRupees();
+
+    if (fee > 0) {
+      const txResult = await prisma.$transaction(async (tx) => {
+        const cust = await tx.customer.findUnique({
+          where: { id: customerId! },
+          select: { id: true, walletBalance: true }
+        });
+        const currentBal = Number(cust?.walletBalance || 0);
+        if (!cust || currentBal < fee) {
+          return { insufficient: true as const, currentBal, fee };
+        }
+        const updatedCust = await tx.customer.update({
+          where: { id: customerId! },
+          data: { walletBalance: { decrement: fee } },
+          select: { walletBalance: true }
+        });
+        const created = await tx.consultation.create({
+          data: {
+            name: data.name,
+            place: data.place,
+            mobile: `+91${data.mobile}`,
+            birthDate: new Date(data.birthDate),
+            birthTime: data.birthTime || null,
+            motherName: data.motherName || null,
+            fatherName: data.fatherName || null,
+            grandfatherName: data.grandfatherName || null,
+            grandmotherName: data.grandmotherName || null,
+            varna: data.varna || null,
+            gotra: data.gotra || null,
+            question: data.question || null,
+            language: data.language,
+            expertId: expert?.id ?? null,
+            customerId,
+            feeCharged: fee,
+            paidFromWallet: true,
+            consent: true,
+            status: 'NEW'
+          }
+        });
+        await tx.walletTransaction.create({
+          data: {
+            ownerType: 'CUSTOMER',
+            customerId: customerId!,
+            type: 'DEBIT',
+            points: 0,
+            amount: -fee,
+            reason: 'CONSULTATION_ADVICE',
+            description: `Jyotish Advice #${created.id}${expert ? ` (${expert.nameEn})` : ''}`
+          }
+        });
+        if (expert?.id) {
+          const earnedPoints = Math.max(1, Math.round(fee / pointValueRupees));
+          await tx.expert.update({
+            where: { id: expert.id },
+            data: { walletPoints: { increment: earnedPoints } }
+          });
+          await tx.walletTransaction.create({
+            data: {
+              ownerType: 'EXPERT',
+              expertId: expert.id,
+              type: 'CREDIT',
+              points: earnedPoints,
+              amount: fee,
+              reason: 'CONSULTATION_EARNING',
+              description: `Consultation #${created.id} from ${data.name} (₹${fee})`
+            }
+          });
+        }
+        return {
+          insufficient: false as const,
+          created,
+          walletBalance: Number(updatedCust.walletBalance || 0),
+          fee
+        };
+      });
+
+      if (txResult.insufficient) {
+        res.status(400).json({
+          error: `Insufficient wallet balance (₹${txResult.currentBal}). Consultation fee is ₹${txResult.fee}. Please recharge your wallet and confirm with Admin on WhatsApp.`
+        });
+        return;
       }
-    });
+      consultation = txResult.created;
+      feeCharged = txResult.fee;
+      paidFromWallet = true;
+      updatedWalletBalance = txResult.walletBalance;
+    } else {
+      consultation = await prisma.consultation.create({
+        data: {
+          name: data.name,
+          place: data.place,
+          mobile: `+91${data.mobile}`,
+          birthDate: new Date(data.birthDate),
+          birthTime: data.birthTime || null,
+          motherName: data.motherName || null,
+          fatherName: data.fatherName || null,
+          grandfatherName: data.grandfatherName || null,
+          grandmotherName: data.grandmotherName || null,
+          varna: data.varna || null,
+          gotra: data.gotra || null,
+          question: data.question || null,
+          language: data.language,
+          expertId: expert?.id ?? null,
+          customerId,
+          consent: true,
+          status: 'NEW'
+        }
+      });
+    }
 
     const adminNumber = await getAdminWhatsAppNumber();
     const expertName = expert ? (data.language === 'hi' ? expert.nameHi || expert.nameEn : expert.nameEn) : 'Any Expert';
@@ -235,7 +354,10 @@ publicRouter.post('/consultations', consultationLimiter, async (req, res, next) 
 
     res.status(201).json({
       bookingId: consultation.id,
-      waLink
+      waLink,
+      feeCharged,
+      paidFromWallet,
+      walletBalance: updatedWalletBalance
     });
   } catch (err) {
     next(err);

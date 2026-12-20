@@ -34,6 +34,13 @@ const nextConfig = {
   webpack: (config) => {
     config.resolve.alias.canvas = false;
     return config;
+  },
+  async rewrites() {
+    const apiTarget = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000';
+    return [
+      { source: '/api/:path*', destination: `${apiTarget}/api/:path*` },
+      { source: '/uploads/:path*', destination: `${apiTarget}/uploads/:path*` }
+    ];
   }
 };
 
