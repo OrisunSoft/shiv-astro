@@ -432,6 +432,23 @@ publicRouter.get('/books/:slug', async (req, res, next) => {
   }
 });
 
+function resolveBookPdfPath(fileRef: string): string | null {
+  const base = path.basename(fileRef);
+  const candidates = [
+    fileRef.startsWith('/uploads/public/') ? path.join(publicDir, base) : path.join(privateDir, base),
+    path.join(privateDir, base),
+    path.join(publicDir, base),
+    path.resolve(process.cwd(), 'uploads/private', base),
+    path.resolve(process.cwd(), 'server/uploads/private', base),
+    path.resolve(process.cwd(), '../web/public/books', base),
+    path.resolve(process.cwd(), 'web/public/books', base)
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
 publicRouter.get('/books/:slug/preview', async (req, res, next) => {
   try {
     const book = await prisma.book.findFirst({
@@ -464,8 +481,8 @@ publicRouter.get('/books/:slug/preview', async (req, res, next) => {
       res.redirect(302, encodeURI(relPath));
       return;
     }
-    const resolved = path.resolve(relPath.startsWith('/uploads/public/') ? path.join(publicDir, path.basename(relPath)) : path.join(privateDir, path.basename(relPath)));
-    if (!fs.existsSync(resolved)) {
+    const resolved = resolveBookPdfPath(relPath);
+    if (!resolved) {
       res.status(404).json({ error: 'PDF file missing on server' });
       return;
     }
@@ -496,12 +513,8 @@ publicRouter.get('/books/:slug/free-download', async (req, res, next) => {
       res.redirect(302, encodeURI(fileRef));
       return;
     }
-    const base = path.basename(fileRef);
-    const resolved = path.join(privateDir, base);
-    const repoPrivate = path.resolve(process.cwd(), 'uploads/private', base);
-    const fallback = path.join(publicDir, base);
-    const finalPath = fs.existsSync(resolved) ? resolved : fs.existsSync(repoPrivate) ? repoPrivate : fallback;
-    if (!fs.existsSync(finalPath)) {
+    const finalPath = resolveBookPdfPath(fileRef);
+    if (!finalPath) {
       res.status(404).json({ error: 'PDF file missing on server' });
       return;
     }
