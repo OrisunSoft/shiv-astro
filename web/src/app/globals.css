@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 :root {
+  --font-cormorant: 'Cormorant Garamond', Georgia, serif;
+  --font-tiro-hi: 'Tiro Devanagari Hindi', serif;
+  --font-mukta: 'Mukta', system-ui, -apple-system, sans-serif;
   --bg-ivory: #FBF9F6;
   --bg-pearl: #FFFFFF;
   --bg-sky: #F3EFEA;
