@@ -221,6 +221,54 @@ export default async function HomePage({ params: { locale } }: { params: { local
       {/* 5b. Mobile App & Browser Extension Download (Middle of Home Page) */}
       <MobileAppExtensionBanner locale={locale} />
 
+      {/* 5c. Sales Agent Recruitment Program */}
+      <section className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#991B1B]">
+              {isHi ? 'ज्योतिष विशेषज्ञ जोड़ें – शिव एस्ट्रो ग्रुप से जुड़ें' : 'Onboard Experts • Join Our Team'}
+            </span>
+            <Heading as="h2" locale={locale} className="text-3xl sm:text-4xl font-bold mt-1">
+              {isHi ? 'Sales Agent Recruitment Program' : 'Sales Agent Recruitment Program'}
+            </Heading>
+            <p className="text-sm text-navy/80 mt-1">
+              {isHi
+                ? 'प्रतिदिन 4 पॉइंट (साप्ताहिक 28 / मासिक 120 पॉइंट) लक्ष्य — प्रत्येक सफल विशेषज्ञ रजिस्ट्रेशन पर 1 पॉइंट!'
+                : 'Daily Target: 4 Points (28 Weekly / 120 Monthly) — Earn 1 point per accepted expert registration!'}
+            </p>
+          </div>
+          <Link
+            href="/sales-agent"
+            className="gold-btn px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+          >
+            <span>{isHi ? 'पूरा विवरण एवं आवेदन देखें' : 'View Details & Apply'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {[
+            '/images/sales/sales-agent-1.jpg',
+            '/images/sales/sales-agent-2.jpg',
+            '/images/sales/sales-agent-3.jpg'
+          ].map((src, idx) => (
+            <Link
+              key={src}
+              href="/sales-agent"
+              className="bg-pearl border border-gold/45 rounded-2xl overflow-hidden shadow-soft hover:shadow-md transition-shadow block"
+            >
+              <Image
+                src={src}
+                alt={`Sales Agent Recruitment ${idx + 1}`}
+                width={900}
+                height={600}
+                className="w-full h-auto object-cover"
+              />
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* 6. How It Works (Pista Green calm section) */}
       <section className="py-9 sm:py-12 bg-pista/70 border-y border-pista-deep/15">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

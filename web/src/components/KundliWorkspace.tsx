@@ -36,7 +36,7 @@ export function KundliWorkspace({
   }, [locale]);
   const isHi = chartLang === 'hi';
 
-  const [name, setName] = useState(isHi ? 'आरव शर्मा' : 'Aarav Sharma');
+  const [name, setName] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [dob, setDob] = useState('1995-05-15');
   const [tob, setTob] = useState('06:30:00');
@@ -324,6 +324,7 @@ export function KundliWorkspace({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                placeholder={isHi ? 'जातक का पूरा नाम लिखें' : 'Enter full name'}
                 className="w-full px-3 py-2.5 rounded-xl border border-[#B91C1C]/40 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#B91C1C]"
               />
             </div>
@@ -760,11 +761,58 @@ export function KundliWorkspace({
                   </div>
                 )}
 
-                {detailTab === 'reading' && (
-                  <div className="bg-[#FAF8F5] border border-[#B91C1C]/30 rounded-xl p-4 sm:p-5 text-sm leading-relaxed text-[#1C1917] whitespace-pre-line">
-                    {isHi ? data.reading_hi || data.reading : data.reading_en || data.reading}
-                  </div>
-                )}
+                {detailTab === 'reading' && (() => {
+                  const rawReading = isHi ? data.reading_hi || '' : data.reading_en || '';
+                  const fallbackReading = rawReading || data.reading || '';
+                  const blocks = fallbackReading
+                    .split(/\n+/)
+                    .map((line) => line.replace(/^[•\-*]\s*/, '').trim())
+                    .filter(Boolean);
+
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <h4 className="font-heading text-base font-bold text-[#B91C1C]">
+                          {isHi ? 'प्रमुख ज्योतिषीय बिंदु (Important Points)' : 'Key Astrological Insights & Important Points'}
+                        </h4>
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                          {isHi ? 'हिंदी' : 'English'}
+                        </span>
+                      </div>
+                      {blocks.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {blocks.map((item, idx) => {
+                            const colonIdx = item.indexOf(':');
+                            const hasHeading = colonIdx > 0 && colonIdx < 60;
+                            const heading = hasHeading ? item.slice(0, colonIdx).trim() : '';
+                            const body = hasHeading ? item.slice(colonIdx + 1).trim() : item;
+                            return (
+                              <div
+                                key={idx}
+                                className="bg-[#FAF8F5] border border-[#B91C1C]/25 rounded-xl p-3.5 text-sm leading-relaxed text-[#1C1917] shadow-sm"
+                              >
+                                {heading ? (
+                                  <div className="space-y-1">
+                                    <span className="inline-block font-bold text-[#B91C1C] text-xs sm:text-sm">
+                                      {idx + 1}. {heading}
+                                    </span>
+                                    <p className="text-xs sm:text-sm text-[#1C1917]/90">{body}</p>
+                                  </div>
+                                ) : (
+                                  <p className="text-xs sm:text-sm">{body}</p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="bg-[#FAF8F5] border border-[#B91C1C]/30 rounded-xl p-4 text-sm text-slate-600">
+                          {isHi ? 'ज्योतिषीय विश्लेषण उपलब्ध नहीं है।' : 'AI reading not available.'}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

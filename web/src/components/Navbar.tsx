@@ -73,6 +73,7 @@ export function Navbar({ locale, settings }: { locale: string; settings: PublicS
     { href: '/', label: t('home') },
     { href: '/about', label: t('about') },
     { href: '/talk-to-expert', label: t('talk') },
+    { href: '/sales-agent', label: locale === 'hi' ? 'सेल्स एजेंट' : 'Sales Agent' },
     { href: '/blog', label: t('blog') },
     { href: '/contact', label: t('contact') }
   ];

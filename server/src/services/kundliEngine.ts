@@ -721,19 +721,34 @@ ${JSON.stringify({
   const maha = chart.vimshottari_dasha.current_mahadasha;
   const antar = chart.vimshottari_dasha.current_antardasha;
   const exalted = chart.planets.filter((p) => p.dignity === 'Exalted' || p.dignity === 'Own');
+  const debilitated = chart.planets.filter((p) => p.dignity === 'Debilitated');
   const retro = chart.planets.filter((p) => p.is_retrograde && p.id !== 'Rahu' && p.id !== 'Ketu');
   const combust = chart.planets.filter((p) => p.is_combust);
   const conjunctions = chart.houses.filter((h) => h.planets.length >= 2);
+  const mars = chart.planets.find((p) => p.id === 'Mars');
+  const isManglik = mars ? [1, 2, 4, 7, 8, 12].includes(mars.house) : false;
+  const rahu = chart.planets.find((p) => p.id === 'Rahu');
+  const ketu = chart.planets.find((p) => p.id === 'Ketu');
+  const careerPlanets = chart.planets.filter((p) => p.house === 10);
+  const marriagePlanets = chart.planets.filter((p) => p.house === 7);
 
   if (language === 'hi') {
     const parts = [
       `• लग्न एवं व्यक्तित्व: ${chart.meta.is_chandra_kundli ? 'जन्म समय अज्ञात होने के कारण यह चंद्र कुंडली पर आधारित है — ' : ''}आपका लग्न ${chart.lagna.sign_hi} (${chart.lagna.dms}) है, जिसके स्वामी ${chart.lagna.lord_hi} हैं। यह जीवन में स्थिर दृष्टिकोण, कर्तव्यनिष्ठा और आत्म-विकास की प्रेरणा दर्शाता है।`,
-      `• चंद्र राशि एवं जन्म नक्षत्र: आपकी चंद्र राशि ${chart.moon_summary.sign_hi} तथा जन्म नक्षत्र ${chart.moon_summary.nakshatra_hi} (चरण ${chart.moon_summary.pada}) है। यह मानसिक संवेदनशीलता, अंतर्ज्ञान और पारिवारिक जुड़ाव को स्पष्ट करता है।`,
+      `• चंद्र राशि, नक्षत्र एवं नामाक्षर: आपकी चंद्र राशि ${chart.moon_summary.sign_hi} तथा जन्म नक्षत्र ${chart.moon_summary.nakshatra_hi} (चरण ${chart.moon_summary.pada}) है। यह मानसिक संवेदनशीलता, अंतर्ज्ञान और पारिवारिक जुड़ाव को स्पष्ट करता है।`,
       exalted.length
-        ? `• प्रमुख ग्रह स्थिति: ${exalted.map((p) => `${p.name_hi} (${p.sign_hi}, भाव ${p.house})`).join(', ')} अपनी उच्च या स्वराशि में स्थित हैं, जो शुभ फलदायक आधार प्रदान करते हैं।`
-        : `• प्रमुख ग्रह स्थिति: सभी ग्रह संतुलित भावों में गोचर कर रहे हैं; कर्म और धैर्य से प्रगति के संकेत हैं।`,
+        ? `• शुभ एवं बलवान ग्रह: ${exalted.map((p) => `${p.name_hi} (${p.sign_hi}, भाव ${p.house})`).join(', ')} अपनी उच्च या स्वराशि में स्थित हैं, जो अत्यंत शुभ फलदायक आधार प्रदान करते हैं।`
+        : `• ग्रह संतुलन: सभी ग्रह संतुलित भावों में गोचर कर रहे हैं; कर्म और धैर्य से प्रगति के स्पष्ट संकेत हैं।`,
+      debilitated.length
+        ? `• सावधानी योग्य ग्रह: ${debilitated.map((p) => `${p.name_hi} (भाव ${p.house})`).join(', ')} नीच राशि में हैं — संबंधित विषयों में संयम व मंत्र-दान लाभकारी रहेगा।`
+        : '',
+      `• करियर एवं कार्यक्षेत्र (दशम भाव): ${careerPlanets.length ? `दशम भाव में ${careerPlanets.map((p) => p.name_hi).join(', ')} स्थित हैं, जो कार्यक्षेत्र में नेतृत्व व प्रतिष्ठा का संकेत देते हैं।` : 'दशम भाव में कोई ग्रह नहीं है; दशमेश की स्थिति और कर्म-निष्ठा से करियर में निरंतर उन्नति होगी।'}`,
+      `• विवाह एवं साझेदारी (सप्तम भाव / मंगल विचार): ${marriagePlanets.length ? `सप्तम भाव में ${marriagePlanets.map((p) => p.name_hi).join(', ')} स्थित हैं। ` : ''}${isManglik ? `मंगल भाव ${mars?.house} में होने से मांगलिक विचार लागू होता है — विवाह से पूर्व कुंडली मिलान अवश्य करें।` : 'मंगल अमांगलिक भाव में होने से सामान्यतः मांगलिक दोष प्रभावी नहीं है।'}`,
       conjunctions.length
         ? `• मुख्य ग्रह युतियाँ: ${conjunctions.map((h) => `भाव ${h.house} (${h.sign_hi}) में ${h.planets.map((id) => chart.planets.find((p) => p.id === id)?.name_hi || id).join(' + ')}`).join('; ')}।`
+        : '',
+      rahu && ketu
+        ? `• राहु-केतु अक्ष: राहु भाव ${rahu.house} (${rahu.sign_hi}) और केतु भाव ${ketu.house} (${ketu.sign_hi}) में हैं — यह जीवन की प्रमुख दिशा और आध्यात्मिक अनुभव दर्शाते हैं।`
         : '',
       retro.length || combust.length
         ? `• वक्री / अस्त संकेत: ${[retro.length ? `वक्री: ${retro.map((p) => p.name_hi).join(', ')}` : '', combust.length ? `अस्त: ${combust.map((p) => p.name_hi).join(', ')}` : ''].filter(Boolean).join(' | ')} — इन ग्रहों के विषयों में अतिरिक्त धैर्य और विचारशील निर्णय लाभकारी रहते हैं।`
@@ -747,13 +762,21 @@ ${JSON.stringify({
   }
 
   const partsEn = [
-    `• Ascendant & Life Direction: ${chart.meta.is_chandra_kundli ? 'Based on Chandra Kundli (birth time marked unknown) — ' : ''}Your Lagna is ${chart.lagna.sign_en} (${chart.lagna.dms}), ruled by ${chart.lagna.lord_en}. This shapes your core temperament, initiative, and approach to responsibility.`,
+    `• Ascendant & Personality: ${chart.meta.is_chandra_kundli ? 'Based on Chandra Kundli (birth time marked unknown) — ' : ''}Your Lagna is ${chart.lagna.sign_en} (${chart.lagna.dms}), ruled by ${chart.lagna.lord_en}. This shapes your core temperament, initiative, and approach to responsibility.`,
     `• Moon Rashi & Janma Nakshatra: Your Moon is placed in ${chart.moon_summary.sign_en} in ${chart.moon_summary.nakshatra_en} (Pada ${chart.moon_summary.pada}), highlighting your emotional rhythm, memory, and intuitive strengths.`,
     exalted.length
-      ? `• Key Planetary Strengths: ${exalted.map((p) => `${p.name_en} in ${p.sign_en} (House ${p.house}, ${p.dignity})`).join(', ')} provide supportive foundational energy.`
-      : `• Key Planetary Balance: Planets are distributed across signs without extreme exaltation/debilitation, favoring steady effort.`,
+      ? `• Key Planetary Strengths: ${exalted.map((p) => `${p.name_en} in ${p.sign_en} (House ${p.house}, ${p.dignity})`).join(', ')} provide strong supportive foundational energy.`
+      : `• Planetary Balance: Planets are distributed across signs without extreme exaltation/debilitation, favoring steady, disciplined effort.`,
+    debilitated.length
+      ? `• Planets Needing Care: ${debilitated.map((p) => `${p.name_en} (House ${p.house})`).join(', ')} are debilitated — patience and mindful remedies help balance these areas.`
+      : '',
+    `• Career & Karma (10th House): ${careerPlanets.length ? `${careerPlanets.map((p) => p.name_en).join(', ')} occupy your 10th house, indicating visibility and leadership in your profession.` : 'No planets sit directly in the 10th house; career growth flows through the 10th lord and steady karma.'}`,
+    `• Marriage & Mangal Dosha (7th House): ${marriagePlanets.length ? `${marriagePlanets.map((p) => p.name_en).join(', ')} are placed in the 7th house. ` : ''}${isManglik ? `Mars in House ${mars?.house} indicates Manglik consideration — proper Kundli matching is advised before marriage.` : 'Mars is in a non-Manglik house, so classical Mangal Dosha is not active.'}`,
     conjunctions.length
-      ? `• Conjunctions: ${conjunctions.map((h) => `House ${h.house} (${h.sign_en}): ${h.planets.join(' + ')}`).join('; ')}.`
+      ? `• Planetary Conjunctions: ${conjunctions.map((h) => `House ${h.house} (${h.sign_en}): ${h.planets.join(' + ')}`).join('; ')}.`
+      : '',
+    rahu && ketu
+      ? `• Rahu-Ketu Karmic Axis: Rahu in House ${rahu.house} (${rahu.sign_en}) and Ketu in House ${ketu.house} (${ketu.sign_en}) point to areas of ambition and spiritual detachment.`
       : '',
     retro.length || combust.length
       ? `• Retrograde / Combust Notes: ${[retro.length ? `Retrograde: ${retro.map((p) => p.name_en).join(', ')}` : '', combust.length ? `Combust: ${combust.map((p) => p.name_en).join(', ')}` : ''].filter(Boolean).join(' | ')}. These placements reward patience and deliberate reflection.`
